@@ -1,239 +1,55 @@
-<p align="center">
-  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-white-logo.png">
-      <img width="160" height="160" src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-black-logo.png">
-    </picture>
-  </a>
-</p>
+# PasarGuard Plus
 
-<h1 align="center">🛡️ PasarGuard</h1>
+[فارسی](README-fa.md)
 
-<p align="center">
-    <strong>Unified & Censorship-Resistant Proxy Management Solution</strong>
-</p>
+A proxy and VPN management panel with multiple cores, one-click node installation and a built-in tunnel.
 
----
+## Features
 
-<br/>
-<p align="center">
-    <a href="https://github.com/PasarGuard/panel/actions/workflows/build.yml" target="_blank">
-        <img src="https://img.shields.io/github/actions/workflow/status/PasarGuard/panel/build.yml?style=flat-square" />
-    </a>
-    <a href="https://hub.docker.com/r/PasarGuard/panel" target="_blank">
-        <img src="https://img.shields.io/docker/pulls/pasarguard/panel?style=flat-square&logo=docker" />
-    </a>
-    <a href="https://github.com/PasarGuard/panel/blob/main/LICENSE" target="_blank">
-        <img src="https://img.shields.io/github/license/PasarGuard/panel?style=flat-square" />
-    </a>
-    <a href="https://t.me/Pasar_Guard" target="_blank">
-        <img src="https://img.shields.io/badge/telegram-group-blue?style=flat-square&logo=telegram" />
-    </a>
-    <a href="https://github.com/PasarGuard/panel" target="_blank">
-        <img src="https://img.shields.io/github/stars/PasarGuard/panel?style=social" />
-    </a>
-</p>
+- **Cores:** Xray, WireGuard, SSH, OpenVPN, AnyConnect (ocserv), IKEv2 and Telegram MTProto
+- **Servers:** install nodes over SSH from the panel, run several nodes on one server, remove them completely
+- **Tunnel:** connect a gateway server to an exit server over IPv4/IPv6 with UDP, TCP and GRE ([smartgre](https://github.com/amobigii/smartgre))
+- **Backups:** download and restore the database, or send it to Telegram on a schedule
+- **Updates:** update the panel from the dashboard
+- **Management menu:** install, SSL, one-time owner token, firewall, BBR
 
-<p align="center">
- <a href="./README-fa.md">
- 🇮🇷 فارسی
- </a>
-  /
-  <a href="./README-zh-cn.md">
- 🇨🇳 简体中文
- </a>
-   /
-  <a href="./README-ru.md">
- 🇷🇺 Русский
- </a>
-</p>
+## Install
 
-<p align="center">
-  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer" >
-    <img src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/screenshot.png" alt="PasarGuard screenshots" width="600" height="auto">
-  </a>
-</p>
-
-## 📋 Table of Contents
-
-> **Quick Navigation** - Jump to any section below
-
--   [📖 Overview](#-overview)
-    -   [🤔 Why using PasarGuard?](#-why-using-pasarguard)
-        -   [✨ Features](#-features)
--   [🚀 Installation guide](#-installation-guide)
--   [📚 Documentation](#-documentation)
--   [💖 Donation](#-donation)
-
----
-
-# 📖 Overview
-
-> **What is PasarGuard?**
-
-PasarGuard is a powerful proxy management tool that offers an intuitive and efficient interface for handling hundreds of proxy accounts. Built with Python and React.js it combines performance, scalability, and ease of use to simplify large-scale proxy management. It supports both [Xray-core](https://github.com/XTLS/Xray-core) and [WireGuard](https://www.wireguard.com/) for maximum performance.
-
----
-
-## 🤔 Why using PasarGuard?
-
-> **Simple, Powerful, Reliable**
-
-PasarGuard is a user-friendly, feature-rich, and reliable proxy management tool. It allows you to create and manage multiple proxies for your users without the need for complex configuration. With its built-in web interface, you can easily monitor activity, modify settings, and control user access limits — all from one convenient dashboard.
-
----
-
-### ✨ Features
-
-<div align="left">
-
-**🌐 Web Interface & API**
-- Built-in **Web UI** dashboard
-- Fully **REST API** backend
-- **Multi-Node** support for infrastructure distribution
-
-**🔐 Protocols & Security**
-- Supports **Vmess**, **VLESS**, **Trojan**, **Shadowsocks**, **WireGuard** and **Hysteria2**
-- **TLS** and **REALITY** support
-- **Multi-protocol** for a single user
-
-**👥 User Management**
-- **Multi-user** on a single inbound
-- **Multi-inbound** on a **single port** (fallbacks support)
-- **Traffic** and **expiry date** limitations
-- **Periodic** traffic limit (daily, weekly, etc.)
-- **HWID/device limits** for hardware-bound access control
-
-**🔗 Subscriptions & Sharing**
-- **Subscription link** compatible with **V2ray**, **Clash** and **ClashMeta**
-- Automated **Share link** and **QRcode** generator
-- System monitoring and **traffic statistics**
-
-**🛠️ Tools & Customization**
-- Customizable xray configuration
-- Integrated **Telegram Bot**
-- **Command Line Interface (CLI)**
-- **Multi-language** support
-- **Multi-admin** support with **RBAC** for granular permissions and scoped access
-
-</div>
-
----
-
-# 🚀 Installation guide
-
-> **Quick Start** - Get PasarGuard running in minutes
-
-### For a quick setup, use the following commands based on your preferred database.
-
----
-
-**TimescaleDB (Recommended):**
-```bash
-sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database timescaledb
-```
-
-**SQLite:**
-```bash
-sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install
-```
-
-**MySQL:**
-```bash
-sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database mysql
-```
-
-**MariaDB:**
-```bash
-sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database mariadb
-```
-
-**PostgreSQL:**
-```bash
-sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database postgresql
-```
-
-### 📋 After installation:
-
-<div align="left">
-
-**📋 Watch the logs** (press `Ctrl+C` to stop)
-
-**📁 Files are located at** `/opt/pasarguard`
-
-**⚙️ Config file:** `/opt/pasarguard/.env` (see [Configuration](#-configuration) for details)
-
-**💾 Data files:** `/var/lib/pasarguard`
-
-**🔒 Important:** Dashboard requires SSL certificate for security
-- Get SSL certificate: [Guide](https://docs.pasarguard.org/en/examples/issue-ssl-certificate)
-- Access: `https://YOUR_DOMAIN:8000/dashboard/`
-
-**🔗 For testing without domain:** Use SSH port forwarding (see below)
-
-</div>
-
----
+On a Linux server (Debian or Ubuntu recommended), as root:
 
 ```bash
-ssh -L 8000:localhost:8000 user@serverip
+bash <(curl -fsSL https://raw.githubusercontent.com/amobigii/pasarguard-plus/main/scripts/pasarguard.sh) install
 ```
 
-Then access: `http://localhost:8000/dashboard/`
+The installer sets up Docker, builds the panel and prints its address and a **one-time token**.
+Open the address, choose owner setup on the login page and paste the token. It is valid for 5 minutes.
 
-> ⚠️ **Testing only** - You'll lose access when you close the SSH terminal.
+## Manage
 
-### 🔧 Next Steps:
+Run `pasarguard` for the menu, or use a command:
 
-```bash
-# Generate a one-time setup key for owner account setup
-pasarguard cli generate-temp-key
+| Command | Action |
+| --- | --- |
+| `pasarguard token` | New one-time token (create or reset the owner) |
+| `pasarguard update` | Update from this repository |
+| `pasarguard status` / `logs` / `restart` | Service control |
+| `pasarguard ssl` / `port` / `path` | Access settings |
+| `pasarguard backup` / `restore` | Database backup |
+| `pasarguard web-updates on` | Allow updates from the dashboard |
+| `pasarguard uninstall` | Remove |
 
-# Use the key on the dashboard login page to create the owner account
+## Nodes and tunnels
 
-# Get help
-pasarguard --help
-```
+- **Nodes > Servers:** add a server with its SSH password, choose its roles (VPN cores, tunnel or both) and install nodes on it.
+- **Tunnels:** pick the gateway and exit servers, the input and output ports, IP versions and protocols.
 
+## Important notes
 
+- The tunnel is **not encrypted or authenticated**. Carry only encrypted traffic through it.
+- Nodes on the same server need cores with different ports. One server can run only one IKEv2 core.
+- SSH passwords are stored encrypted. The key is not part of backups, so enter them again after moving the panel.
+- Enabling updates from the dashboard lets the panel owner run code on the server as root.
 
-# 📚 Documentation
+## License
 
-<div align="left">
-
-**📖 Official Documentation** - Complete guides available in:
-
-🇺🇸 **[English](https://docs.pasarguard.org/en)**
-
-🇮🇷 **[فارسی](https://docs.pasarguard.org/fa)**
-
-🇷🇺 **[Русский](https://docs.pasarguard.org/ru)**
-
-🇨🇳 **[简体中文](https://docs.pasarguard.org/zh-cn)**
-
-</div>
-
-> **Contributing:** Help improve documentation on [GitHub](https://github.com/PasarGuard/PasarGuard.github.io)
-
----
-
-# 💖 Donation
-
-<div align="left">
-
-> **Support PasarGuard Development**
-
-If PasarGuard helps you, consider supporting its development:
-
-[![Donate](https://img.shields.io/badge/Donate-Support%20Us-green?style=for-the-badge)](https://donate.pasarguard.org)
-
-**Thank you for your support!** 💖
-
-</div>
-
----
-
-<p align="center">
-  Made with ❤️ for Internet freedom
-</p>
-
+AGPL-3.0, see [LICENSE](LICENSE). Based on [PasarGuard](https://github.com/PasarGuard/panel).
