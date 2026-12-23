@@ -98,11 +98,13 @@ build_image() {
 }
 
 # database_service <kind> <port> <password>  ->  the compose "db" service
+# The database runs on Docker's own network with its default settings and is published on
+# 127.0.0.1 only. With host networking a server named "localhost" breaks MariaDB user setup.
 database_service() {
-  local kind=$1 port=$2 pass=$3 image data=/var/lib/mysql
+  local kind=$1 port=$2 pass=$3 image inner=3306
   case $kind in
-    timescaledb) image=timescale/timescaledb:latest-pg17 ;;
-    postgresql) image=postgres:17-alpine ;;
+    timescaledb) image=timescale/timescaledb:latest-pg17 inner=5432 ;;
+    postgresql) image=postgres:17-alpine inner=5432 ;;
     mariadb) image=mariadb:11.4 ;;
     mysql) image=mysql:8.4 ;;
   esac
@@ -111,12 +113,12 @@ database_service() {
     image: $image
     container_name: $CONTAINER-db
     restart: unless-stopped
-    network_mode: host
+    ports:
+      - "127.0.0.1:$port:$inner"
 YAML
   case $kind in
     timescaledb | postgresql)
       cat <<YAML
-    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-p", "$port"]
     environment:
       POSTGRES_USER: pasarguard
       POSTGRES_DB: pasarguard
@@ -124,23 +126,25 @@ YAML
     volumes:
       - $DATA_DIR/$kind:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pasarguard", "-p", "$port"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pasarguard"]
 YAML
       ;;
     mariadb | mysql)
-      local daemon=mariadbd extra='' check="mariadb-admin"
-      [ "$kind" = mysql ] && daemon=mysqld extra=', "--mysqlx=0"' check="mysqladmin"
+      local daemon=mariadbd check='"healthcheck.sh", "--connect", "--innodb_initialized"'
+      if [ "$kind" = mysql ]; then
+        daemon=mysqld check="\"mysqladmin\", \"ping\", \"-h\", \"127.0.0.1\", \"-upasarguard\", \"-p$pass\""
+      fi
       cat <<YAML
-    command: ["$daemon", "--bind-address=127.0.0.1", "--port=$port", "--character-set-server=utf8mb4"$extra]
+    command: ["$daemon", "--character-set-server=utf8mb4"]
     environment:
       MYSQL_DATABASE: pasarguard
       MYSQL_USER: pasarguard
       MYSQL_PASSWORD: "$pass"
       MYSQL_ROOT_PASSWORD: "$pass"
     volumes:
-      - $DATA_DIR/$kind:$data
+      - $DATA_DIR/$kind:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "$check", "ping", "-h", "127.0.0.1", "-P", "$port", "-upasarguard", "-p$pass"]
+      test: ["CMD", $check]
 YAML
       ;;
   esac
@@ -376,7 +380,14 @@ cmd_install() {
   rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"
   write_compose "$DB_KIND" "$dbport" "$dbpass"
   install_self
-  dc up -d || die "Could not start the containers"
+  if ! dc up -d; then
+    [ "$DB_KIND" = sqlite ] || docker logs --tail 20 "$CONTAINER-db" >&2
+    # this database was created just now, so it holds nothing: clean up to allow a new try
+    dc down >/dev/null 2>&1
+    [ "$DB_KIND" = sqlite ] || rm -rf "${DATA_DIR:?}/$DB_KIND"
+    rm -f "$COMPOSE_FILE" "$ENV_FILE"
+    die "Could not start the containers. Fix the problem above and run the installer again."
+  fi
   wait_panel || die "Installation finished with errors"
   info "PasarGuard is installed. Manage it with: ${B}pasarguard${N}"
   if [ -z "$(env_get UVICORN_SSL_CERTFILE)" ]; then
