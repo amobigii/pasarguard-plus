@@ -65,21 +65,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canBulkCreateFromTemplate = hasPermission(admin, 'users', 'create') && canReadTemplates
   const canBulkUpdateUsers = hasScopeAll(admin, 'users', 'update')
   const nodeNavItems = [
-    ...(isOwner(admin)
-      ? [
-          {
-            title: 'servers.title',
-            url: '/nodes/servers',
-            icon: Cpu,
-          },
-        ]
-      : []),
     ...(canReadNodes
       ? [
           {
             title: 'nodes.title',
             url: '/nodes',
             icon: Share2Icon,
+          },
+        ]
+      : []),
+    ...(isOwner(admin)
+      ? [
+          {
+            title: 'servers.title',
+            url: '/nodes/servers',
+            icon: Network,
           },
         ]
       : []),

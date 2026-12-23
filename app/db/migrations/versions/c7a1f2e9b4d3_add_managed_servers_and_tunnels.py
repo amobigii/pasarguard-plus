@@ -29,7 +29,13 @@ def upgrade() -> None:
     )
     op.create_table(
         "server_nodes",
-        sa.Column("node_id", sa.Integer(), sa.ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "node_id",
+            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
+            sa.ForeignKey("nodes.id", ondelete="CASCADE"),
+            primary_key=True,
+            autoincrement=False,
+        ),
         sa.Column("server_id", sa.Integer(), sa.ForeignKey("managed_servers.id", ondelete="CASCADE"), nullable=False),
         sa.Column("container", sa.String(64), nullable=False),
     )
