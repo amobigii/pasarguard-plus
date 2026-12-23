@@ -1,0 +1,943 @@
+@config '../tailwind.config.js';
+@plugin 'tailwindcss-animate';
+@import 'tailwindcss';
+
+@layer base {
+  :root {
+    --background: 240 5% 96%;
+    --foreground: 240 5% 10%;
+    --muted: 240 5% 90%;
+    --muted-foreground: 240 5% 40%;
+    --card: 240 5% 98%;
+    --card-foreground: var(--foreground);
+    --popover: var(--background);
+    --popover-foreground: var(--foreground);
+    --border: 240 5% 80%;
+    --input: 240 6% 91%;
+    --input-placeholder: 240 5% 70%;
+    --primary: 216 46% 40%;
+    --primary-foreground: 240 5% 98%;
+    --secondary: 240 5% 90%;
+    --secondary-foreground: 240 5% 20%;
+    --accent: 240 5% 90%;
+    --accent-foreground: 240 5% 20%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --ring: 216 46% 40%;
+    --radius: 0.875rem;
+    --hover-primary: 216 46% 30%;
+    --hover-secondary: 240 5% 85%;
+    --hover-destructive: 0 84% 60%;
+    --success: 142 76% 36%;
+    --hover-success: 142 72% 29%;
+    --border-destructive-50: 0 72% 51%;
+    --bg-destructive-10: 0 72% 51%;
+    --hover-destructive-20: 0 72% 51%;
+    --bg-muted-50: 210 40% 96%;
+    --bg-accent-50: 210 40% 96%;
+    --bg-muted-40: 210 40% 96%;
+    --border-muted-40: 210 40% 96%;
+    --sidebar-background: 240 5% 90%;
+    --sidebar-foreground: 240 5% 20%;
+    --sidebar-primary: 216 46% 40%;
+    --sidebar-primary-foreground: 240 5% 98%;
+    --sidebar-accent: 240 5% 85%;
+    --sidebar-accent-foreground: 240 5% 10%;
+    --sidebar-border: 240 5% 80%;
+    --sidebar-ring: 216 46% 40%;
+    --sidebar-foreground-70: 240 5% 30%;
+    --snow-color: 210 80% 62%;
+    --neon-green: 81 96% 55%;
+    --background-custom: 240 5% 96%;
+    --chart-1: 221.2 83.2% 53.3%;
+    --chart-2: 212 95% 68%;
+    --chart-3: 216 92% 60%;
+    --chart-4: 210 98% 78%;
+    --chart-5: 212 97% 87%;
+    /* --- Liquid glass tokens (not overridden by the runtime theme provider) --- */
+    --glass-bg: 0 0% 100% / 0.55;
+    --glass-bg-strong: 0 0% 100% / 0.82;
+    --glass-bg-hover: 0 0% 100% / 0.75;
+    --glass-field: 0 0% 100% / 0.5;
+    --glass-border: 0 0% 100% / 0.7;
+    --glass-border-soft: 222 30% 40% / 0.16;
+    --glass-edge: 0 0% 100% / 0.95;
+    --glass-shadow: 222 45% 25% / 0.14;
+    --glass-blur: 22px;
+    --orb-1: 221 95% 72% / 0.5;
+    --orb-2: 275 90% 78% / 0.38;
+    --orb-3: 190 95% 70% / 0.38;
+    --card-shadow: none;
+    /* Scrollbar variables */
+    --scrollbar-track: 240 5% 96%;
+    --scrollbar-thumb: 240 5% 80%;
+    --scrollbar-thumb-hover: 240 5% 70%;
+    --scrollbar-thumb-active: 240 5% 60%;
+  }
+
+  .dark {
+    --chart-1: 221.2 83.2% 53.3%;
+    --chart-2: 212 95% 68%;
+    --chart-3: 216 92% 60%;
+    --chart-4: 210 98% 78%;
+    --chart-5: 212 97% 87%;
+    --background: 240 2% 11%;
+    --foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+    --card: 240 2% 11.5%;
+    --card-foreground: var(--foreground);
+    --popover: var(--background);
+    --popover-foreground: var(--foreground);
+    --border: 0 0% 18%;
+    --input: 240 2% 16.5%;
+    --input-placeholder: 220 10% 50%;
+    --primary: 216 46% 53%;
+    --primary-foreground: 0 0% 5%;
+    --secondary: 216 46% 53%;
+    --secondary-foreground: 0 0% 5%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --ring: 215 16% 47%;
+    --radius: 0.875rem;
+    --hover-primary: 216 41% 49%;
+    --hover-secondary: 216 41% 49%;
+    --hover-destructive: 0 84% 60%;
+    --success: 142 76% 36%;
+    --hover-success: 142 72% 29%;
+    --border-destructive-50: 0 72% 51%;
+    --bg-destructive-10: 0 72% 51%;
+    --hover-destructive-20: 0 72% 51%;
+    --bg-muted-50: 210 40% 96%;
+    --bg-accent-50: 210 40% 96%;
+    --bg-muted-40: 210 40% 96%;
+    --border-muted-40: 210 40% 96%;
+    --sidebar-background: 240 2% 11%;
+    --sidebar-foreground: 0 0 71%;
+    --sidebar-primary: 0 100% 81%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-border: 0 0% 20% / 0.8;
+    --sidebar-ring: 0 0% 64%;
+    --sidebar-foreground-70: 0 0% 98%;
+    --snow-color: 0 0% 98%;
+    --neon-green: 81 96% 55%;
+    --background-custom: 240 4% 8%;
+    /* --- Liquid glass tokens --- */
+    --glass-bg: 0 0% 100% / 0.06;
+    --glass-bg-strong: 232 30% 11% / 0.84;
+    --glass-bg-hover: 0 0% 100% / 0.11;
+    --glass-field: 0 0% 100% / 0.06;
+    --glass-border: 0 0% 100% / 0.14;
+    --glass-border-soft: 0 0% 100% / 0.09;
+    --glass-edge: 0 0% 100% / 0.2;
+    --glass-shadow: 0 0% 0% / 0.5;
+    --glass-blur: 22px;
+    --orb-1: 221 90% 55% / 0.34;
+    --orb-2: 268 80% 55% / 0.26;
+    --orb-3: 190 90% 48% / 0.2;
+    --card-shadow: none;
+    /* Dark mode scrollbar variables */
+    --scrollbar-track: 240 2% 11%;
+    --scrollbar-thumb: 0 0% 25%;
+    --scrollbar-thumb-hover: 0 0% 35%;
+    --scrollbar-thumb-active: 0 0% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html[data-density='compact'] {
+    font-size: 15px;
+  }
+
+  html[data-density='comfortable'] {
+    font-size: 16px;
+  }
+
+  html[data-density='spacious'] {
+    font-size: 17.5px;
+  }
+
+  html[data-surface='flat'] {
+    --card-shadow: none;
+  }
+
+  html[data-surface='subtle'] {
+    --card-shadow: none;
+  }
+
+  html[data-surface='elevated'] {
+    --card-shadow: 0 1px 2px hsl(0 0% 0% / 0.04), 0 3px 8px -2px hsl(0 0% 0% / 0.08);
+  }
+
+  html.dark[data-surface='elevated'] {
+    --card-shadow: 0 1px 2px hsl(0 0% 0% / 0.25), 0 4px 10px -2px hsl(0 0% 0% / 0.3);
+  }
+
+  body {
+    @apply bg-background font-body text-foreground;
+    overflow-x: hidden; /* Prevent horizontal scroll from drag-and-drop elements */
+    scroll-behavior: smooth; /* Smooth scrolling for better UX */
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--scrollbar-thumb) / 0.4) transparent;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  /* Overlay-style thin scrollbars (Windows classic bars are ~17px without this) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--scrollbar-thumb) / 0.4) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--scrollbar-thumb) / 0.35);
+    border: none;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--scrollbar-thumb) / 0.55);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background: hsl(var(--scrollbar-thumb-active) / 0.7);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Thin scrollbar variant for smaller containers */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    border: none;
+  }
+
+  /* Hidden scrollbar but still scrollable */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  [data-sidebar='content'] {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  [data-sidebar='content']::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dashboard-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .dashboard-scroll:hover,
+  .dashboard-scroll:focus-within,
+  .dashboard-scroll:active {
+    scrollbar-color: hsl(var(--scrollbar-thumb) / 0.45) transparent;
+  }
+
+  .dashboard-scroll::-webkit-scrollbar-thumb {
+    background: transparent;
+  }
+
+  .dashboard-scroll:hover::-webkit-scrollbar-thumb,
+  .dashboard-scroll:focus-within::-webkit-scrollbar-thumb,
+  .dashboard-scroll:active::-webkit-scrollbar-thumb {
+    background: hsl(var(--scrollbar-thumb) / 0.4);
+  }
+
+  /* Custom scrollbar for specific components */
+  .scrollbar-primary::-webkit-scrollbar-thumb {
+    background: hsl(var(--primary) / 0.6);
+  }
+
+  .scrollbar-primary::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary) / 0.8);
+  }
+
+  .scrollbar-muted::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+  }
+
+  .scrollbar-muted::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Fix for drag-and-drop elements causing horizontal overflow in RTL */
+  [data-rbd-draggable-id],
+  [data-rbd-drag-handle-draggable-id],
+  [data-dnd-kit-drag-overlay] {
+    max-width: 100vw !important;
+    left: 0 !important;
+    right: auto !important;
+  }
+
+  /* Ensure drag overlay elements don't extend beyond viewport */
+  [data-dnd-kit-drag-overlay] {
+    position: fixed !important;
+    z-index: 9999 !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100vh - 20px) !important;
+  }
+
+  /* Z-index management for proper layering */
+  .sidebar {
+    z-index: 40;
+  }
+
+  .sidebar-overlay {
+    z-index: 30;
+  }
+
+  .modal-overlay {
+    z-index: 50;
+  }
+
+  .dropdown-content {
+    z-index: 60;
+  }
+
+  .tooltip {
+    z-index: 70;
+  }
+
+  /* Fix for responsive modal positioning */
+  [data-radix-dialog-content] {
+    z-index: 50 !important;
+  }
+
+  [data-radix-select-content] {
+    z-index: 60 !important;
+  }
+
+  /* Ensure proper responsive behavior for sidebar */
+  @media (max-width: 1024px) {
+    .sidebar {
+      z-index: 45;
+    }
+  }
+
+  /* Fix for mobile sidebar overlay */
+  [data-sidebar='sidebar'][data-mobile='true'] {
+    z-index: 50;
+  }
+
+  /* Ensure proper spacing when sidebar is collapsed */
+  .group\/sidebar-wrapper[data-state='collapsed'] {
+    --sidebar-width: 3rem;
+  }
+
+  /* Fix for content area when sidebar is collapsed */
+  .group\/sidebar-wrapper[data-state='collapsed'] ~ main {
+    margin-left: 3rem;
+  }
+
+  /* Responsive fixes for smaller screens */
+  @media (max-width: 768px) {
+    .group\/sidebar-wrapper[data-state='collapsed'] ~ main {
+      margin-left: 0;
+    }
+  }
+
+  /* Enhanced styling for collapsed sidebar icons */
+  [data-sidebar='sidebar'][data-collapsible='icon'] .sidebar-icon-button {
+    @apply border-sidebar-border bg-sidebar-accent/50 hover:border-sidebar-accent-foreground/20 hover:bg-sidebar-accent h-8 w-8 rounded-md border transition-all duration-200;
+  }
+
+  /* Popover styling for collapsed sidebar */
+  [data-sidebar='sidebar'][data-collapsible='icon'] [data-radix-popover-content] {
+    @apply border-sidebar-border bg-sidebar shadow-lg;
+  }
+
+  /* Smooth transitions for sidebar state changes */
+  [data-sidebar='sidebar'] {
+    @apply transition-all duration-300 ease-in-out;
+  }
+
+  /* Icon-only button styling */
+  .sidebar-icon-only {
+    @apply flex h-8 w-8 items-center justify-center rounded-md;
+  }
+
+  .snowfall {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .snowfall ~ * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .snowfall__item {
+    position: absolute;
+    left: var(--snow-x);
+    top: -12vh;
+    width: var(--snow-size);
+    height: var(--snow-size);
+    opacity: var(--snow-opacity);
+    animation: snowfall-fall var(--snow-duration) linear infinite;
+    animation-delay: var(--snow-delay);
+  }
+
+  .snowfall__sway {
+    width: 100%;
+    height: 100%;
+    display: block;
+    color: hsl(var(--snow-color));
+    animation: snowfall-sway var(--snow-sway-duration) ease-in-out infinite;
+    animation-delay: var(--snow-delay);
+  }
+
+  .snowfall__dot {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+
+  .snowfall__icon {
+    width: 100%;
+    height: 100%;
+    display: block;
+    fill: currentColor;
+  }
+
+  @keyframes snowfall-fall {
+    0% {
+      transform: translate3d(0, -12vh, 0);
+    }
+    100% {
+      transform: translate3d(0, 112vh, 0);
+    }
+  }
+
+  @keyframes snowfall-sway {
+    0% {
+      transform: translateX(calc(var(--snow-sway) * -1));
+    }
+    50% {
+      transform: translateX(var(--snow-sway));
+    }
+    100% {
+      transform: translateX(calc(var(--snow-sway) * -1));
+    }
+  }
+}
+
+@layer utilities {
+  /* Scrollbar utility classes */
+  .scrollbar-default {
+    scrollbar-width: auto;
+    scrollbar-color: hsl(var(--scrollbar-thumb)) hsl(var(--scrollbar-track));
+  }
+
+  .scrollbar-thin-util {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--scrollbar-thumb)) hsl(var(--scrollbar-track));
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+
+/* ======================= Liquid glass ======================= */
+@layer base {
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 40rem at 10% -10%, hsl(var(--orb-1)), transparent 62%),
+      radial-gradient(50rem 36rem at 96% 8%, hsl(var(--orb-2)), transparent 62%),
+      radial-gradient(56rem 40rem at 58% 112%, hsl(var(--orb-3)), transparent 62%);
+  }
+}
+
+@layer components {
+  .glass-panel,
+  .glass-bar,
+  .glass-popover,
+  .glass-control {
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  }
+
+  .glass-panel {
+    background: hsl(var(--glass-bg));
+    border: 1px solid hsl(var(--glass-border));
+    border-radius: calc(var(--radius) + 10px);
+    box-shadow:
+      inset 0 1px 0 hsl(var(--glass-edge)),
+      inset 0 -1px 0 hsl(var(--glass-border-soft)),
+      0 10px 34px -12px hsl(var(--glass-shadow));
+  }
+
+  .glass-popover {
+    background: hsl(var(--glass-bg-strong));
+    border: 1px solid hsl(var(--glass-border));
+    box-shadow:
+      inset 0 1px 0 hsl(var(--glass-edge)),
+      0 24px 60px -18px hsl(var(--glass-shadow));
+  }
+
+  /* Nested glass blurs only its parent's content, so skip the extra (costly) blur pass */
+  .glass-panel .glass-panel,
+  .glass-panel .glass-control,
+  .glass-panel .glass-field,
+  .glass-popover .glass-panel,
+  .glass-popover .glass-control,
+  .glass-popover .glass-field {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-bar {
+    background: hsl(var(--glass-bg-strong));
+    border-bottom: 1px solid hsl(var(--glass-border-soft));
+  }
+
+  .glass-control {
+    background: hsl(var(--glass-bg));
+    border: 1px solid hsl(var(--glass-border-soft));
+    box-shadow: inset 0 1px 0 hsl(var(--glass-edge));
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .glass-control:hover {
+    background: hsl(var(--glass-bg-hover));
+  }
+
+  .glass-field {
+    background: hsl(var(--glass-field));
+    border: 1px solid hsl(var(--glass-border-soft));
+  }
+
+  .glass-field:focus-visible,
+  .glass-field:focus {
+    background: hsl(var(--glass-bg-hover));
+  }
+
+  /* Fallbacks: no backdrop-filter support, or the user asked for less transparency */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-panel,
+    .glass-bar,
+    .glass-control,
+    .glass-field {
+      background: hsl(var(--glass-bg-strong));
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :root,
+    .dark {
+      --glass-bg: var(--glass-bg-strong);
+      --glass-field: var(--glass-bg-strong);
+      --glass-blur: 0px;
+    }
+  }
+}
+
+
+/* ======================= Motion ======================= */
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stagger-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes orb-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-2.5%, 2%, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(2%, -2%, 0) scale(1.03);
+  }
+}
+
+@layer components {
+  /* Direct sections of every page rise in one after another (generic, no per-page markup). */
+  [data-page] > :not(:only-child),
+  [data-page] > :only-child > *,
+  .stagger-in > * {
+    animation: stagger-rise 0.55s var(--ease-out-expo) backwards;
+  }
+
+  [data-page] > :not(:only-child):nth-child(1),
+  [data-page] > :only-child > :nth-child(1),
+  .stagger-in > :nth-child(1) {
+    animation-delay: 80ms;
+  }
+  [data-page] > :not(:only-child):nth-child(2),
+  [data-page] > :only-child > :nth-child(2),
+  .stagger-in > :nth-child(2) {
+    animation-delay: 140ms;
+  }
+  [data-page] > :not(:only-child):nth-child(3),
+  [data-page] > :only-child > :nth-child(3),
+  .stagger-in > :nth-child(3) {
+    animation-delay: 200ms;
+  }
+  [data-page] > :not(:only-child):nth-child(4),
+  [data-page] > :only-child > :nth-child(4),
+  .stagger-in > :nth-child(4) {
+    animation-delay: 260ms;
+  }
+  [data-page] > :not(:only-child):nth-child(5),
+  [data-page] > :only-child > :nth-child(5),
+  .stagger-in > :nth-child(5) {
+    animation-delay: 320ms;
+  }
+  [data-page] > :not(:only-child):nth-child(6),
+  [data-page] > :only-child > :nth-child(6),
+  .stagger-in > :nth-child(6) {
+    animation-delay: 380ms;
+  }
+  [data-page] > :not(:only-child):nth-child(7),
+  [data-page] > :only-child > :nth-child(7),
+  .stagger-in > :nth-child(7) {
+    animation-delay: 440ms;
+  }
+  [data-page] > :not(:only-child):nth-child(8),
+  [data-page] > :only-child > :nth-child(8),
+  .stagger-in > :nth-child(8) {
+    animation-delay: 500ms;
+  }
+  [data-page] > :not(:only-child):nth-child(9),
+  [data-page] > :only-child > :nth-child(9),
+  .stagger-in > :nth-child(9) {
+    animation-delay: 560ms;
+  }
+  [data-page] > :not(:only-child):nth-child(10),
+  [data-page] > :only-child > :nth-child(10),
+  .stagger-in > :nth-child(10) {
+    animation-delay: 620ms;
+  }
+
+  .pop-in {
+    animation: pop-in 0.65s var(--ease-out-expo) backwards;
+  }
+
+  /* Sidebar items cascade in on first load */
+  [data-sidebar='menu'] > li {
+    animation: stagger-rise 0.5s var(--ease-out-expo) backwards;
+  }
+  [data-sidebar='menu'] > li:nth-child(1) { animation-delay: 60ms; }
+  [data-sidebar='menu'] > li:nth-child(2) { animation-delay: 100ms; }
+  [data-sidebar='menu'] > li:nth-child(3) { animation-delay: 140ms; }
+  [data-sidebar='menu'] > li:nth-child(4) { animation-delay: 180ms; }
+  [data-sidebar='menu'] > li:nth-child(5) { animation-delay: 220ms; }
+  [data-sidebar='menu'] > li:nth-child(6) { animation-delay: 260ms; }
+  [data-sidebar='menu'] > li:nth-child(7) { animation-delay: 300ms; }
+  [data-sidebar='menu'] > li:nth-child(8) { animation-delay: 340ms; }
+  [data-sidebar='menu'] > li:nth-child(9) { animation-delay: 380ms; }
+  [data-sidebar='menu'] > li:nth-child(10) { animation-delay: 420ms; }
+  [data-sidebar='menu'] > li:nth-child(n + 11) { animation-delay: 460ms; }
+}
+
+/* Slow ambient drift of the background light */
+body::before {
+  inset: -10%;
+  animation: orb-drift 32s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Animations switched off (toggle in the sidebar, or the OS asks for reduced motion) */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+
+/* ======================= Motion: data ======================= */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer components {
+  /* Table rows cascade in whenever a (new) row appears: first load, paging, filtering */
+  tbody > tr {
+    animation: row-in 0.42s var(--ease-out-expo) backwards;
+  }
+  tbody > tr:nth-child(1) { animation-delay: 0ms; }
+  tbody > tr:nth-child(2) { animation-delay: 35ms; }
+  tbody > tr:nth-child(3) { animation-delay: 70ms; }
+  tbody > tr:nth-child(4) { animation-delay: 105ms; }
+  tbody > tr:nth-child(5) { animation-delay: 140ms; }
+  tbody > tr:nth-child(6) { animation-delay: 175ms; }
+  tbody > tr:nth-child(7) { animation-delay: 210ms; }
+  tbody > tr:nth-child(8) { animation-delay: 245ms; }
+  tbody > tr:nth-child(9) { animation-delay: 280ms; }
+  tbody > tr:nth-child(10) { animation-delay: 315ms; }
+  tbody > tr:nth-child(11) { animation-delay: 350ms; }
+  tbody > tr:nth-child(12) { animation-delay: 385ms; }
+  tbody > tr:nth-child(n + 13) { animation-delay: 420ms; }
+
+  /* Glass cards that react to hover get a subtle lift */
+  .glass-panel.group {
+    transition: transform 0.25s var(--ease-out-expo), box-shadow 0.25s ease;
+  }
+  .glass-panel.group:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+
+/* ======================= Motion: states & feedback ======================= */
+@keyframes collapsible-down {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes collapsible-up {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+
+@keyframes field-error {
+  0% { opacity: 0; transform: translate3d(0, -6px, 0); }
+  35% { opacity: 1; transform: translate3d(-4px, 0, 0); }
+  55% { transform: translate3d(3px, 0, 0); }
+  75% { transform: translate3d(-2px, 0, 0); }
+  100% { transform: none; }
+}
+
+@keyframes dot-live {
+  0% { box-shadow: 0 0 0 0 hsl(142 71% 45% / 0.55); }
+  70%, 100% { box-shadow: 0 0 0 7px hsl(142 71% 45% / 0); }
+}
+@keyframes dot-error {
+  0% { box-shadow: 0 0 0 0 hsl(0 84% 60% / 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px hsl(0 84% 60% / 0); }
+}
+@keyframes dot-busy {
+  50% { opacity: 0.3; }
+}
+
+.status-live { animation: dot-live 2s ease-out infinite; }
+.status-error { animation: dot-error 2.4s ease-out infinite; }
+.status-busy { animation: dot-busy 1s ease-in-out infinite; }
+
+/* Dialogs, menus and popovers: same springy easing as the rest of the panel */
+[role='dialog'][data-state='open'],
+[role='alertdialog'][data-state='open'],
+[role='menu'][data-state='open'],
+[data-radix-popper-content-wrapper] > [data-state='open'] {
+  animation-timing-function: var(--ease-out-expo);
+}
+[role='dialog'][data-state='open'],
+[role='alertdialog'][data-state='open'] {
+  animation-duration: 0.32s;
+}
+
+
+/* ======================= Surface (new design system tile) ======================= */
+@layer components {
+  .surface {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: hsl(var(--glass-bg));
+    border: 1px solid hsl(var(--glass-border));
+    border-radius: 1.75rem;
+    box-shadow:
+      inset 0 1px 0 hsl(var(--glass-edge)),
+      inset 0 -1px 0 hsl(var(--glass-border-soft)),
+      0 18px 50px -20px hsl(var(--glass-shadow));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    transform-style: preserve-3d;
+  }
+  .surface::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), hsl(var(--primary) / 0.16), transparent 70%);
+  }
+  .surface:hover::after {
+    opacity: 1;
+  }
+}
+
+
+/* ======================= Finishing touches ======================= */
+@layer components {
+  /* Every glass panel gets the pointer spotlight (position set by a single global listener) */
+  .glass-panel:not(.sticky):not(.fixed):not(.absolute) {
+    position: relative;
+  }
+  .glass-panel {
+    isolation: isolate;
+  }
+  .glass-panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), hsl(var(--primary) / 0.1), transparent 70%);
+  }
+  .glass-panel:hover::after {
+    opacity: 1;
+  }
+
+  .glass-field {
+    transition: background-color 0.2s ease, box-shadow 0.25s ease, border-color 0.2s ease;
+  }
+  .glass-field:focus-visible,
+  .glass-field:focus {
+    border-color: hsl(var(--primary) / 0.55);
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0.16);
+  }
+}
+
+
+/* Animated gradient border for hero cards (login) */
+@property --ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ring-spin {
+  to { --ring-angle: 360deg; }
+}
+.aurora-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: conic-gradient(from var(--ring-angle), transparent 0 55%, hsl(var(--primary)) 78%, hsl(190 90% 62%) 90%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: ring-spin 7s linear infinite;
+}
+
+
+/* Charts: soft glow under bars/areas, rounded caps */
+.recharts-bar-rectangle path,
+.recharts-rectangle {
+  filter: drop-shadow(0 6px 10px hsl(var(--primary) / 0.22));
+}
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+
+/* ======================= Empty panels ======================= */
+@keyframes empty-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+.empty-panel::before {
+  content: '';
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 22px;
+  border-radius: 24px;
+  background-color: hsl(var(--primary) / 0.14);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 24 24' fill='none' stroke='%2360a5fa' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 16 12 14 15 10 15 8 12 2 12'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  box-shadow: inset 0 1px 0 hsl(var(--glass-edge)), 0 14px 30px -12px hsl(var(--primary) / 0.55);
+  animation: empty-float 4.5s ease-in-out infinite;
+}
+
+/* ======================= Background glow tints ======================= */
+html[data-tint='sunset'] { --orb-1: 20 95% 62% / 0.48; --orb-2: 340 90% 66% / 0.36; --orb-3: 45 95% 60% / 0.34; }
+html.dark[data-tint='sunset'] { --orb-1: 18 90% 52% / 0.34; --orb-2: 335 80% 55% / 0.28; --orb-3: 40 90% 50% / 0.2; }
+html[data-tint='ocean'] { --orb-1: 205 95% 62% / 0.5; --orb-2: 225 90% 66% / 0.36; --orb-3: 178 90% 55% / 0.38; }
+html.dark[data-tint='ocean'] { --orb-1: 205 95% 52% / 0.36; --orb-2: 228 85% 58% / 0.3; --orb-3: 178 90% 45% / 0.22; }
+html[data-tint='forest'] { --orb-1: 145 70% 50% / 0.42; --orb-2: 172 75% 48% / 0.34; --orb-3: 84 75% 55% / 0.32; }
+html.dark[data-tint='forest'] { --orb-1: 145 70% 42% / 0.32; --orb-2: 172 70% 42% / 0.26; --orb-3: 84 70% 45% / 0.2; }
+html[data-tint='rose'] { --orb-1: 350 90% 68% / 0.46; --orb-2: 295 80% 70% / 0.36; --orb-3: 15 90% 70% / 0.32; }
+html.dark[data-tint='rose'] { --orb-1: 350 85% 58% / 0.34; --orb-2: 295 75% 58% / 0.28; --orb-3: 15 85% 56% / 0.2; }
+body::before { transition: opacity 0.6s ease; }
