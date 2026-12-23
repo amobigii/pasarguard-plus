@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PasarGuard installer and management menu. Run `pasarguard help` for subcommands.
 set -uo pipefail
+pwd >/dev/null 2>&1 || cd / # the folder we were started in may be deleted
 
 APP_DIR=${PG_APP_DIR:-/opt/pasarguard}
 DATA_DIR=${PG_DATA_DIR:-/var/lib/pasarguard}
@@ -12,8 +13,10 @@ CRON_FILE=${PG_CRON_FILE:-/etc/cron.d/pasarguard-backup}
 CONTAINER=pasarguard
 UNIT_DIR=${PG_UNIT_DIR:-/etc/systemd/system}
 IMAGE=pasarguard-panel:local
-BUN_IMAGE=oven/bun:1.3
+BUN_IMAGE=oven/bun:1.3.14
 REPO_URL=${PG_REPO_URL:-https://github.com/amobigii/pasarguard-plus}
+REGISTRY_IMAGE=${PG_REGISTRY_IMAGE:-ghcr.io/amobigii/pasarguard-plus}
+VERSION=${PG_VERSION:-latest}
 
 if [ -t 1 ]; then R=$'\e[31m' G=$'\e[32m' Y=$'\e[33m' B=$'\e[36m' N=$'\e[0m'; else R='' G='' Y='' B='' N=''; fi
 info() { echo "${G}[*]${N} $*"; }
@@ -145,6 +148,43 @@ YAML
       interval: 5s
       retries: 60
 YAML
+}
+
+arch_name() {
+  case $(uname -m) in
+    x86_64) echo amd64 ;;
+    aarch64 | arm64) echo arm64 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Get the image built by GitHub: the registry first, then the release file.
+pull_image() {
+  local arch file url path
+  arch=$(arch_name) || return 1
+  info "Downloading the panel image"
+  if docker pull "$REGISTRY_IMAGE:$VERSION"; then
+    docker tag "$REGISTRY_IMAGE:$VERSION" "$IMAGE"; return
+  fi
+  warn "The registry is not reachable, trying the release file"
+  path=latest/download
+  [ "$VERSION" = latest ] || path=download/$VERSION
+  url=$REPO_URL/releases/$path/panel-$arch.tar.gz
+  file=$(mktemp)
+  if curl -fL --retry 3 -o "$file" "$url" && docker load -i "$file"; then
+    rm -f "$file"; docker tag "$REGISTRY_IMAGE:$arch" "$IMAGE"; return
+  fi
+  rm -f "$file"; return 1
+}
+
+# get_image <source dir> <where the source came from>
+get_image() {
+  # your own folder or zip may differ from the released image, so those are always built
+  if [ "${PG_BUILD:-0}" != 1 ] && [ "$2" = "$REPO_URL" ]; then
+    pull_image && return 0
+    warn "No ready image found, building on this server instead"
+  fi
+  build_image "$1"
 }
 
 write_compose() { # kind port password
@@ -332,7 +372,7 @@ cmd_install() {
   env_set SQLALCHEMY_DATABASE_URL "$(database_url "$DB_KIND" "$dbport" "$dbpass")"
   ssl_choose || { warn "Certificate failed, using a self-signed one. Change it later: pasarguard ssl"; self_signed; }
 
-  build_image "$SRC_DIR.new" || die "Build failed"
+  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image"
   rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"
   write_compose "$DB_KIND" "$dbport" "$dbpass"
   install_self
@@ -353,7 +393,7 @@ cmd_update() {
   fetch_source "$source" || die "Could not get the source"
   cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
   docker tag "$IMAGE" "$IMAGE-previous" 2>/dev/null
-  build_image "$SRC_DIR.new" || die "Build failed; the running panel was not touched"
+  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
   if apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
   else

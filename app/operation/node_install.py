@@ -29,6 +29,9 @@ from app.operation.ssh import Remote
 
 # A ready image to pull instead of building the bundled source on the server.
 NODE_IMAGE = os.getenv("NODE_INSTALL_IMAGE", "").strip()
+# Images built by the release workflow of this repository
+RELEASE_IMAGE = os.getenv("NODE_INSTALL_REGISTRY", "ghcr.io/amobigii/pasarguard-plus-node")
+RELEASE_URL = os.getenv("NODE_INSTALL_RELEASES", "https://github.com/amobigii/pasarguard-plus/releases/latest/download")
 NODE_SOURCE = Path(os.getenv("NODE_INSTALL_SOURCE", Path(__file__).parents[2] / "node-source" / "node.tar.gz"))
 
 
@@ -68,12 +71,26 @@ def build_script(container: str, port: int | None, image: str, archive: str | No
     quoted_image = shlex.quote(image)
     directory = f"/var/lib/pg-nodes/{container}"
     if archive:
+        # ready image from the registry, else from the release file, else build the bundled source
+        digest = image.rsplit(":", 1)[-1]
+        release = shlex.quote(f"{RELEASE_IMAGE}:src-{digest}")
+        download = shlex.quote(f"{RELEASE_URL}/node-{digest}-")
         prepare = f"""
 if ! docker image inspect {quoted_image} >/dev/null 2>&1; then
-  build=$(mktemp -d)
-  tar xzf {shlex.quote(archive)} -C "$build"
-  docker build -t {quoted_image} "$build"
-  rm -rf "$build"
+  case $(uname -m) in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) arch=none ;; esac
+  command -v curl >/dev/null 2>&1 || (apt-get update && apt-get install -y curl)
+  if docker pull {release}; then
+    docker tag {release} {quoted_image}
+  elif curl -fL --retry 3 -o /tmp/{container}.image {download}"$arch".tar.gz && docker load -i /tmp/{container}.image; then
+    docker tag {release} {quoted_image}
+  else
+    echo "No ready image, building on this server"
+    build=$(mktemp -d)
+    tar xzf {shlex.quote(archive)} -C "$build"
+    docker build -t {quoted_image} "$build"
+    rm -rf "$build"
+  fi
+  rm -f /tmp/{container}.image
 fi
 rm -f {shlex.quote(archive)}
 """
