@@ -3,8 +3,8 @@ import PageHeader from '@/components/layout/page-header'
 import PageTransition from '@/components/layout/page-transition'
 import { useAdmin } from '@/hooks/use-admin'
 import { getDocsUrl } from '@/utils/docs-url'
-import { hasPermission } from '@/utils/rbac'
-import { Cpu, LucideIcon, Share2, Plus, Logs, Network } from 'lucide-react'
+import { hasPermission, isOwner } from '@/utils/rbac'
+import { Cpu, LucideIcon, Share2, Plus, Logs, Network, Server } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
@@ -19,6 +19,7 @@ interface Tab {
 
 const tabs: Tab[] = [
   { id: 'nodes.title', label: 'nodes.title', icon: Share2, url: '/nodes' },
+  { id: 'servers.title', label: 'servers.title', icon: Server, url: '/nodes/servers' },
   { id: 'core', label: 'core', icon: Cpu, url: '/nodes/cores' },
   { id: 'nodes.wireguard.title', label: 'nodes.wireguard.title', icon: Network, url: '/nodes/wireguard' },
   { id: 'nodes.logs.title', label: 'nodes.logs.title', icon: Logs, url: '/nodes/logs' },
@@ -39,6 +40,7 @@ const Settings = () => {
     if (tab.url === '/nodes/cores') return canReadCores
     if (tab.url === '/nodes/wireguard') return canReadCores
     if (tab.url === '/nodes/logs') return canReadNodeLogs
+    if (tab.url === '/nodes/servers') return isOwner(admin)
     return false
   })
   const [activeTab, setActiveTab] = useState<string>(tabs[0].id)
@@ -69,7 +71,8 @@ const Settings = () => {
   }, [location.pathname])
 
   useEffect(() => {
-    if (isCoreEditorPage || visibleTabs.length === 0) return
+    // This layout is still mounted while animating out, so ignore other sections' paths
+    if (!location.pathname.startsWith('/nodes') || isCoreEditorPage || visibleTabs.length === 0) return
     const currentTab = visibleTabs.find(tab => location.pathname === tab.url)
     if (!currentTab) {
       navigate(visibleTabs[0].url, { replace: true })
@@ -94,6 +97,15 @@ const Settings = () => {
       return {
         title: 'nodes.wireguard.title',
         description: 'nodes.wireguard.description',
+        buttonIcon: undefined,
+        buttonText: undefined,
+        onButtonClick: undefined,
+      }
+    }
+    if (location.pathname === '/nodes/servers') {
+      return {
+        title: 'servers.title',
+        description: 'servers.description',
         buttonIcon: undefined,
         buttonText: undefined,
         onButtonClick: undefined,

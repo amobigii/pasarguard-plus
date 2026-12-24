@@ -23,7 +23,7 @@ from cryptography.x509.oid import NameOID
 from app.models.admin import AdminDetails
 from app.models.node import NodeCreate
 from app.models.server import Job, ServerNodeCreate
-from app.operation import OperatorType, jobs
+from app.operation import OperatorType, jobs, net_tuning
 from app.operation.node import NodeOperation
 from app.operation.ssh import Remote
 
@@ -107,7 +107,7 @@ systemctl enable --now docker >/dev/null 2>&1 || true
 echo "Preparing node image (the first build takes a few minutes)"
 {prepare}
 modprobe tun >/dev/null 2>&1 || true
-echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-pg-node.conf
+{net_tuning.SCRIPT}echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-pg-node.conf
 sysctl -q -w net.ipv4.ip_forward=1 || true
 busy() {{ [ -n "$(ss -Hltn "sport = :$1")" ] || grep -qsx "SERVICE_PORT=$1" /var/lib/pg-nodes/*/node.env; }}
 port={port or 62050}

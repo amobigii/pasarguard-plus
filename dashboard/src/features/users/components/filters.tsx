@@ -445,9 +445,9 @@ export const Filters = ({ filters, onFilterChange, refetch, autoRefetch, advance
 
   return (
     <div dir={dir} className="glass-panel sticky top-[76px] z-20 my-3 flex flex-col gap-2 p-3">
-      <div className="flex items-center gap-2 md:gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-2 md:flex-nowrap md:gap-3">
       {/* Search Input */}
-      <div className="relative w-full min-w-0 max-w-xs flex-1 sm:max-w-sm sm:flex-none lg:w-64 lg:max-w-none">
+      <div className="relative w-full min-w-0 md:max-w-sm md:flex-none lg:w-64 lg:max-w-none">
         <SearchIcon className={cn('absolute', dir === 'rtl' ? 'right-2' : 'left-2', 'text-muted-foreground top-1/2 h-4 w-4 -translate-y-1/2')} />
         <Input placeholder={t('search')} value={search} onChange={handleSearchChange} className="h-8 pr-10 pl-8" />
         {search && (

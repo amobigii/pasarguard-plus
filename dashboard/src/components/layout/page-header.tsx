@@ -27,10 +27,10 @@ export default function PageHeader({ title, description, buttonText, onButtonCli
   const docsUrl = tutorialUrl || getDocsUrl(location.pathname)
 
   return (
-    <div dir={dir} className={cn('relative mx-auto flex w-full flex-row items-end justify-between gap-4 px-4 pt-6 pb-4 md:pt-8', className)}>
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-y-1">
+    <div dir={dir} className={cn('relative mx-auto flex w-full flex-row flex-wrap items-end sm:flex-nowrap justify-between gap-4 px-4 pt-3 pb-3 md:pt-8 md:pb-4', className)}>
+      <div className="relative z-10 flex min-w-[min(100%,12rem)] flex-1 flex-col gap-y-1">
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="from-foreground to-foreground/60 truncate bg-gradient-to-br bg-clip-text pb-1 text-3xl font-semibold tracking-tight text-transparent sm:text-4xl">{t(title)}</h1>
+          <h1 className="from-foreground to-foreground/60 min-w-0 bg-gradient-to-br bg-clip-text pb-1 text-2xl font-semibold tracking-tight break-words text-transparent sm:text-4xl">{t(title)}</h1>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>

@@ -119,6 +119,7 @@ YAML
   case $kind in
     timescaledb | postgresql)
       cat <<YAML
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60", "-c", "work_mem=4MB"]
     environment:
       POSTGRES_USER: pasarguard
       POSTGRES_DB: pasarguard
@@ -130,12 +131,13 @@ YAML
 YAML
       ;;
     mariadb | mysql)
-      local daemon=mariadbd check='"healthcheck.sh", "--connect", "--innodb_initialized"'
+      local extra='' daemon=mariadbd check='"healthcheck.sh", "--connect", "--innodb_initialized"'
       if [ "$kind" = mysql ]; then
+        extra=', "--skip-log-bin"'
         daemon=mysqld check="\"mysqladmin\", \"ping\", \"-h\", \"127.0.0.1\", \"-upasarguard\", \"-p$pass\""
       fi
       cat <<YAML
-    command: ["$daemon", "--character-set-server=utf8mb4"]
+    command: ["$daemon", "--character-set-server=utf8mb4", "--performance-schema=OFF", "--innodb-buffer-pool-size=64M", "--max-connections=80"$extra]
     environment:
       MYSQL_DATABASE: pasarguard
       MYSQL_USER: pasarguard
@@ -352,6 +354,7 @@ cmd_install() {
 
   choose_database || die "Installation cancelled"
   install_packages; install_docker
+  network_tuning
   info "Downloading the panel"
   fetch_source "$source" || die "Could not get the source"
 
@@ -573,11 +576,30 @@ cmd_firewall() {
   esac
 }
 
+# BBR with fq keeps throughput up on lossy long distance links; larger buffers and fast open help too
+network_tuning() {
+  modprobe tcp_bbr 2>/dev/null
+  cat >"${PG_SYSCTL_FILE:-/etc/sysctl.d/99-pasarguard-net.conf}" <<'SYSCTL'
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+net.core.rmem_max=16777216
+net.core.wmem_max=16777216
+net.ipv4.tcp_rmem=4096 87380 16777216
+net.ipv4.tcp_wmem=4096 65536 16777216
+net.core.somaxconn=8192
+net.core.netdev_max_backlog=16384
+net.ipv4.tcp_fastopen=3
+net.ipv4.tcp_mtu_probing=1
+net.ipv4.tcp_slow_start_after_idle=0
+SYSCTL
+  # apply what this kernel supports; a missing setting must not stop an installation
+  sysctl -e -q -p "${PG_SYSCTL_FILE:-/etc/sysctl.d/99-pasarguard-net.conf}" 2>/dev/null || true
+}
+
 cmd_bbr() {
   need_root
-  modprobe tcp_bbr 2>/dev/null
-  printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' >/etc/sysctl.d/99-pasarguard-bbr.conf
-  sysctl -q -p /etc/sysctl.d/99-pasarguard-bbr.conf && info "BBR enabled" || err "This kernel does not support BBR"
+  network_tuning
+  info "Network tuning applied: $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)"
 }
 
 usage() {
@@ -632,7 +654,7 @@ menu() {
   local labels=("Install" "Update" "Uninstall" "Generate one-time owner token" "View settings" "Change port"
     "Change dashboard path" "SSL certificate" "Edit configuration" "Start" "Stop" "Restart" "Status" "Logs"
     "Enable autostart" "Disable autostart" "Backup now" "Restore backup" "Daily automatic backup"
-    "Firewall" "Enable BBR" "Updates from the panel (on/off)")
+    "Firewall" "Network tuning (BBR)" "Updates from the panel (on/off)")
   while true; do
     echo; echo "${B}──── PasarGuard ────${N}"
     local i

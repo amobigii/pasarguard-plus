@@ -5,14 +5,11 @@ import os
 import tempfile
 from pathlib import Path
 
-from aiogram import Bot
-from aiogram.types import FSInputFile
 from pydantic import BaseModel, Field, ValidationError
 
 from app.operation.backup import create_backup
 from app.operation.state_dir import state_dir, write_private
 from app.settings import telegram_settings
-from app.telegram.session import NativeTLSAiohttpSession
 from app.utils.logger import get_logger
 
 logger = get_logger("telegram-backup")
@@ -51,6 +48,12 @@ async def send_backup(chat_id: str) -> None:
         raise ValueError("Set the Telegram bot token in Settings > Telegram first")
     if not chat_id:
         raise ValueError("Chat id is empty")
+
+    # loaded on first use: aiogram is large
+    from aiogram import Bot
+    from aiogram.types import FSInputFile
+
+    from app.telegram.session import NativeTLSAiohttpSession
 
     handle, name = tempfile.mkstemp(suffix=".pgbak")
     os.close(handle)

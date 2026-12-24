@@ -2,7 +2,6 @@ import hmac
 from datetime import UTC
 from uuid import UUID
 
-from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import func, select
@@ -38,6 +37,12 @@ _ENV_ADMIN_ROLE = AdminRoleData(
     features=RoleFeatures(),
     access=RoleAccess(),
 )
+
+
+def safe_parse_webapp_init_data(token: str, init_data: str):
+    from aiogram.utils.web_app import safe_parse_webapp_init_data as parse  # loaded only when used
+
+    return parse(token=token, init_data=init_data)
 
 
 def _is_token_valid_for_admin(db_admin: Admin, payload: dict, secret_key: str) -> bool:
@@ -390,7 +395,7 @@ async def validate_mini_app_admin(db: AsyncSession, token: str) -> AdminValidati
         )
 
     try:
-        data: WebAppInitData = safe_parse_webapp_init_data(token=settings.token, init_data=token)
+        data = safe_parse_webapp_init_data(token=settings.token, init_data=token)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

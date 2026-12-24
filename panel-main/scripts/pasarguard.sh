@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PasarGuard installer and management menu. Run `pasarguard help` for subcommands.
 set -uo pipefail
+pwd >/dev/null 2>&1 || cd / # the folder we were started in may be deleted
 
 APP_DIR=${PG_APP_DIR:-/opt/pasarguard}
 DATA_DIR=${PG_DATA_DIR:-/var/lib/pasarguard}
@@ -12,8 +13,10 @@ CRON_FILE=${PG_CRON_FILE:-/etc/cron.d/pasarguard-backup}
 CONTAINER=pasarguard
 UNIT_DIR=${PG_UNIT_DIR:-/etc/systemd/system}
 IMAGE=pasarguard-panel:local
-BUN_IMAGE=oven/bun:1.3
+BUN_IMAGE=oven/bun:1.3.14
 REPO_URL=${PG_REPO_URL:-https://github.com/amobigii/pasarguard-plus}
+REGISTRY_IMAGE=${PG_REGISTRY_IMAGE:-ghcr.io/amobigii/pasarguard-plus}
+VERSION=${PG_VERSION:-latest}
 
 if [ -t 1 ]; then R=$'\e[31m' G=$'\e[32m' Y=$'\e[33m' B=$'\e[36m' N=$'\e[0m'; else R='' G='' Y='' B='' N=''; fi
 info() { echo "${G}[*]${N} $*"; }
@@ -94,8 +97,97 @@ build_image() {
   docker build -t "$IMAGE" "$dir"
 }
 
-write_compose() {
-  local db=$1
+# database_service <kind> <port> <password>  ->  the compose "db" service
+database_service() {
+  local kind=$1 port=$2 pass=$3 image data=/var/lib/mysql
+  case $kind in
+    timescaledb) image=timescale/timescaledb:latest-pg17 ;;
+    postgresql) image=postgres:17-alpine ;;
+    mariadb) image=mariadb:11.4 ;;
+    mysql) image=mysql:8.4 ;;
+  esac
+  cat <<YAML
+  db:
+    image: $image
+    container_name: $CONTAINER-db
+    restart: unless-stopped
+    network_mode: host
+YAML
+  case $kind in
+    timescaledb | postgresql)
+      cat <<YAML
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-p", "$port"]
+    environment:
+      POSTGRES_USER: pasarguard
+      POSTGRES_DB: pasarguard
+      POSTGRES_PASSWORD: "$pass"
+    volumes:
+      - $DATA_DIR/$kind:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pasarguard", "-p", "$port"]
+YAML
+      ;;
+    mariadb | mysql)
+      local daemon=mariadbd extra='' check="mariadb-admin"
+      [ "$kind" = mysql ] && daemon=mysqld extra=', "--mysqlx=0"' check="mysqladmin"
+      cat <<YAML
+    command: ["$daemon", "--bind-address=127.0.0.1", "--port=$port", "--character-set-server=utf8mb4"$extra]
+    environment:
+      MYSQL_DATABASE: pasarguard
+      MYSQL_USER: pasarguard
+      MYSQL_PASSWORD: "$pass"
+      MYSQL_ROOT_PASSWORD: "$pass"
+    volumes:
+      - $DATA_DIR/$kind:$data
+    healthcheck:
+      test: ["CMD", "$check", "ping", "-h", "127.0.0.1", "-P", "$port", "-upasarguard", "-p$pass"]
+YAML
+      ;;
+  esac
+  cat <<YAML
+      interval: 5s
+      retries: 60
+YAML
+}
+
+arch_name() {
+  case $(uname -m) in
+    x86_64) echo amd64 ;;
+    aarch64 | arm64) echo arm64 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Get the image built by GitHub: the registry first, then the release file.
+pull_image() {
+  local arch file url path
+  arch=$(arch_name) || return 1
+  info "Downloading the panel image"
+  if docker pull "$REGISTRY_IMAGE:$VERSION"; then
+    docker tag "$REGISTRY_IMAGE:$VERSION" "$IMAGE"; return
+  fi
+  warn "The registry is not reachable, trying the release file"
+  path=latest/download
+  [ "$VERSION" = latest ] || path=download/$VERSION
+  url=$REPO_URL/releases/$path/panel-$arch.tar.gz
+  file=$(mktemp)
+  if curl -fL --retry 3 -o "$file" "$url" && docker load -i "$file"; then
+    rm -f "$file"; docker tag "$REGISTRY_IMAGE:$arch" "$IMAGE"; return
+  fi
+  rm -f "$file"; return 1
+}
+
+# get_image <source dir> <where the source came from>
+get_image() {
+  # your own folder or zip may differ from the released image, so those are always built
+  if [ "${PG_BUILD:-0}" != 1 ] && [ "$2" = "$REPO_URL" ]; then
+    pull_image && return 0
+    warn "No ready image found, building on this server instead"
+  fi
+  build_image "$1"
+}
+
+write_compose() { # kind port password
   {
     cat <<YAML
 services:
@@ -108,37 +200,46 @@ services:
     volumes:
       - $DATA_DIR:/var/lib/pasarguard
 YAML
-    if [ "$db" = postgres ]; then
-      cat <<YAML
-    depends_on:
-      db:
-        condition: service_healthy
-  db:
-    image: postgres:17-alpine
-    container_name: $CONTAINER-db
-    restart: unless-stopped
-    network_mode: host
-    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-p", "$2"]
-    environment:
-      POSTGRES_USER: pasarguard
-      POSTGRES_DB: pasarguard
-      POSTGRES_PASSWORD: "$3"
-    volumes:
-      - $DATA_DIR/postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "pasarguard", "-p", "$2"]
-      interval: 5s
-      retries: 20
-YAML
+    if [ "$1" != sqlite ]; then
+      printf '    depends_on:\n      db:\n        condition: service_healthy\n'
+      database_service "$@"
     fi
   } >"$COMPOSE_FILE"
   chmod 600 "$COMPOSE_FILE"
 }
 
+database_url() { # kind port password
+  case $1 in
+    sqlite) echo "sqlite+aiosqlite:////var/lib/pasarguard/db.sqlite3" ;;
+    timescaledb | postgresql) echo "postgresql+asyncpg://pasarguard:$3@127.0.0.1:$2/pasarguard" ;;
+    mariadb | mysql) echo "mysql+asyncmy://pasarguard:$3@127.0.0.1:$2/pasarguard?charset=utf8mb4" ;;
+  esac
+}
+
+choose_database() { # sets DB_KIND
+  local choice
+  echo "
+Which database?
+  1) TimescaleDB
+  2) SQLite
+  3) MySQL
+  4) MariaDB (default)
+  5) PostgreSQL"
+  ask choice "Choose" "${PG_DB:-4}"
+  case $choice in
+    1 | timescaledb) DB_KIND=timescaledb ;;
+    2 | sqlite) DB_KIND=sqlite ;;
+    3 | mysql) DB_KIND=mysql ;;
+    4 | mariadb) DB_KIND=mariadb ;;
+    5 | postgresql) DB_KIND=postgresql ;;
+    *) err "Unknown choice: $choice"; return 1 ;;
+  esac
+}
+
 wait_panel() {
   local port; port=$(env_get UVICORN_PORT)
   info "Waiting for the panel"
-  for _ in $(seq "${PG_WAIT:-120}"); do
+  for _ in $(seq "${PG_WAIT:-240}"); do
     port_busy "$port" && return 0
     sleep 1
   done
@@ -240,38 +341,40 @@ install_self() { install -m 755 "$SRC_DIR/scripts/pasarguard.sh" "$BIN"; }
 cmd_install() {
   need_root
   installed && die "Already installed in $APP_DIR. Use: pasarguard update"
-  local here source db port path dbport dbpass
+  local here source port dbport='' dbpass=''
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)
   [ -f "$here/main.py" ] || here=''
-  source=${1:-${PG_SOURCE:-$here}}
-  [ -n "$source" ] || ask source "Panel source (folder, zip, tar.gz or git URL)" "$REPO_URL"
+  source=${1:-${PG_SOURCE:-${here:-$REPO_URL}}}
+
+  choose_database || die "Installation cancelled"
   install_packages; install_docker
+  info "Downloading the panel"
   fetch_source "$source" || die "Could not get the source"
 
-  ask db "Database: sqlite or postgres" "${PG_DB:-sqlite}"
-  [[ $db == sqlite || $db == postgres ]] || die "Unknown database"
-  ask port "Panel port" "${PG_PORT:-8000}"
-  valid_port "$port" && ! port_busy "$port" || die "Port $port is invalid or in use"
-  ask path "Dashboard path" "${PG_PATH:-/$(random_string 10)/}"
-  [[ $path =~ ^/([A-Za-z0-9_-]+/)?$ ]] || die "The path must look like /name/"
+  # port and dashboard path keep their defaults; change them later from the menu
+  port=${PG_PORT:-8000}
+  while port_busy "$port"; do port=$((port + 1)); done
 
+  if [ -d "$DATA_DIR/$DB_KIND" ] || { [ "$DB_KIND" = sqlite ] && [ -f "$DATA_DIR/db.sqlite3" ]; }; then
+    warn "Old $DB_KIND data found in $DATA_DIR"
+    [ "$DB_KIND" = sqlite ] || die "Its password is unknown. Move $DATA_DIR/$DB_KIND away and run the installer again."
+  fi
   mkdir -p "$APP_DIR" "$DATA_DIR"
   : >"$ENV_FILE"
   env_set UVICORN_HOST 0.0.0.0
   env_set UVICORN_PORT "$port"
-  env_set DASHBOARD_PATH "$path"
-  if [ "$db" = postgres ]; then
-    dbport=5432; while port_busy "$dbport"; do dbport=$((dbport + 1)); done
+  env_set DASHBOARD_PATH "${PG_PATH:-/dashboard/}"
+  if [ "$DB_KIND" != sqlite ]; then
+    if [[ $DB_KIND == my* || $DB_KIND == maria* ]]; then dbport=3306; else dbport=5432; fi
+    while port_busy "$dbport"; do dbport=$((dbport + 1)); done
     dbpass=$(random_string 32)
-    env_set SQLALCHEMY_DATABASE_URL "postgresql+asyncpg://pasarguard:$dbpass@127.0.0.1:$dbport/pasarguard"
-  else
-    env_set SQLALCHEMY_DATABASE_URL "sqlite+aiosqlite:////var/lib/pasarguard/db.sqlite3"
   fi
+  env_set SQLALCHEMY_DATABASE_URL "$(database_url "$DB_KIND" "$dbport" "$dbpass")"
   ssl_choose || { warn "Certificate failed, using a self-signed one. Change it later: pasarguard ssl"; self_signed; }
 
-  build_image "$SRC_DIR.new" || die "Build failed"
+  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image"
   rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"
-  write_compose "$db" "${dbport:-}" "${dbpass:-}"
+  write_compose "$DB_KIND" "$dbport" "$dbpass"
   install_self
   dc up -d || die "Could not start the containers"
   wait_panel || die "Installation finished with errors"
@@ -290,7 +393,7 @@ cmd_update() {
   fetch_source "$source" || die "Could not get the source"
   cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
   docker tag "$IMAGE" "$IMAGE-previous" 2>/dev/null
-  build_image "$SRC_DIR.new" || die "Build failed; the running panel was not touched"
+  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
   if apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
   else

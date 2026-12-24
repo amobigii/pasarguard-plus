@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Table,
     Text,
@@ -1130,7 +1131,10 @@ class ServerNode(Base):
 
     __tablename__ = "server_nodes"
 
-    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True)
+    # same type as nodes.id, or MySQL/MariaDB refuse the foreign key
+    node_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
+    )
     server_id: Mapped[int] = mapped_column(ForeignKey("managed_servers.id", ondelete="CASCADE"), index=True)
     container: Mapped[str] = mapped_column(String(64))
 

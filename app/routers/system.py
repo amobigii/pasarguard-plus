@@ -1,7 +1,6 @@
 import asyncio
 import time
 
-from aiogram.types import Update
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -132,6 +131,8 @@ async def webhook_handler(request: Request, X_Telegram_Bot_Api_Secret_Token: str
     dp = get_dispatcher()
 
     update_data = await request.json()
+    from aiogram.types import Update  # loaded only when the bot is used
+
     update = Update.model_validate(update_data, context={"bot": bot})
     asyncio.create_task(dp.feed_update(bot, update))
     return JSONResponse(status_code=200, content={"status": "ok"})

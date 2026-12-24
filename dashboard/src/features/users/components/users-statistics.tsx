@@ -32,16 +32,16 @@ const UsersStatistics = () => {
   }, [data])
 
   return (
-    <div className={cn('grid w-full gap-3 sm:gap-4', 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', 'auto-rows-fr', dir === 'rtl' && 'lg:grid-flow-col-reverse')}>
+    <div className={cn('grid w-full gap-3 sm:gap-4', 'grid-cols-3', 'auto-rows-fr', dir === 'rtl' && 'lg:grid-flow-col-reverse')}>
       {/* Online Users */}
       <div className="w-full">
-        <Surface dir={dir} delay={0.04} className="group relative w-full px-5 py-6">
-          <CardTitle className="flex min-w-0 items-center justify-between gap-x-4 overflow-hidden">
-            <div className="flex min-h-8 min-w-0 flex-1 items-center gap-x-4 overflow-hidden">
+        <Surface dir={dir} delay={0.04} className="group relative w-full px-2 py-3 sm:px-5 sm:py-6">
+          <CardTitle className="flex min-w-0 flex-col items-center justify-between gap-1 overflow-hidden text-center sm:flex-row sm:gap-x-4 sm:text-start">
+            <div className="flex min-w-0 flex-1 items-center gap-x-1.5 overflow-hidden text-xs sm:min-h-8 sm:gap-x-4 sm:text-base">
               <div className="min-h-[10px] min-w-[10px] shrink-0 rounded-full bg-green-500 shadow-sm status-live" />
               <span>{t('statistics.onlineUsers')}</span>
             </div>
-            <span className={cn('mx-2 shrink-0 text-3xl tabular-nums transition-all duration-500', isIncreased.online_users ? 'animate-zoom-out' : '')}>
+            <span className={cn('shrink-0 text-2xl sm:mx-2 sm:text-3xl tabular-nums transition-all duration-500', isIncreased.online_users ? 'animate-zoom-out' : '')}>
               {data ? <CountUp end={data.online_users} /> : 0}
             </span>
           </CardTitle>
@@ -50,13 +50,13 @@ const UsersStatistics = () => {
 
       {/* Active Users */}
       <div className="w-full">
-        <Surface dir={dir} delay={0.08} className="group relative w-full px-5 py-6">
-          <CardTitle className="flex min-w-0 items-center justify-between gap-x-4 overflow-hidden">
-            <div className="flex min-h-8 min-w-0 flex-1 items-center gap-x-4 overflow-hidden">
+        <Surface dir={dir} delay={0.08} className="group relative w-full px-2 py-3 sm:px-5 sm:py-6">
+          <CardTitle className="flex min-w-0 flex-col items-center justify-between gap-1 overflow-hidden text-center sm:flex-row sm:gap-x-4 sm:text-start">
+            <div className="flex min-w-0 flex-1 items-center gap-x-1.5 overflow-hidden text-xs sm:min-h-8 sm:gap-x-4 sm:text-base">
               <UserCheck className="h-5 w-5 shrink-0" />
               <span>{t('statistics.activeUsers')}</span>
             </div>
-            <span className={cn('mx-2 shrink-0 text-3xl tabular-nums transition-all duration-500', isIncreased.active_users ? 'animate-zoom-out' : '')}>
+            <span className={cn('shrink-0 text-2xl sm:mx-2 sm:text-3xl tabular-nums transition-all duration-500', isIncreased.active_users ? 'animate-zoom-out' : '')}>
               {data ? <CountUp end={data.active_users} /> : 0}
             </span>
           </CardTitle>
@@ -64,14 +64,14 @@ const UsersStatistics = () => {
       </div>
 
       {/* Total Users */}
-      <div className="w-full sm:col-span-2 lg:col-span-1">
-        <Surface dir={dir} delay={0.12} className="group relative w-full px-5 py-6">
-          <CardTitle className="flex min-w-0 items-center justify-between gap-x-4 overflow-hidden">
-            <div className="flex min-h-8 min-w-0 flex-1 items-center gap-x-4 overflow-hidden">
+      <div className="w-full">
+        <Surface dir={dir} delay={0.12} className="group relative w-full px-2 py-3 sm:px-5 sm:py-6">
+          <CardTitle className="flex min-w-0 flex-col items-center justify-between gap-1 overflow-hidden text-center sm:flex-row sm:gap-x-4 sm:text-start">
+            <div className="flex min-w-0 flex-1 items-center gap-x-1.5 overflow-hidden text-xs sm:min-h-8 sm:gap-x-4 sm:text-base">
               <Users className="h-5 w-5 shrink-0" />
               <span>{t('statistics.users')}</span>
             </div>
-            <span className={cn('mx-2 shrink-0 text-3xl tabular-nums transition-all duration-500', isIncreased.total_user ? 'animate-zoom-out' : '')}>
+            <span className={cn('shrink-0 text-2xl sm:mx-2 sm:text-3xl tabular-nums transition-all duration-500', isIncreased.total_user ? 'animate-zoom-out' : '')}>
               {data ? <CountUp end={data.total_user} /> : 0}
             </span>
           </CardTitle>

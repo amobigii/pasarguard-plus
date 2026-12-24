@@ -95,7 +95,7 @@ async def handle_settings_message(_: dict):
     """Handle settings update message from NATS router."""
     await refresh_caches()
     try:
-        from app.telegram import telegram_bot_manager
+        from app.telegram import sync_telegram_bot
     except Exception:
         return
-    await telegram_bot_manager.sync_from_settings()
+    await sync_telegram_bot()

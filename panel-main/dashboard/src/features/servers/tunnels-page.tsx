@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -201,6 +202,7 @@ export default function TunnelsPage() {
   const { data, error } = useQuery({ queryKey: ['/api/tunnels'], queryFn: () => fetcher<Tunnel[]>('/api/tunnels') })
   return (
     <div className="flex w-full flex-col gap-4 p-4">
+      <PageHeader title="tunnels.title" description="tunnels.description" />
       <div className="flex justify-end">
         <AddTunnel servers={servers} />
       </div>

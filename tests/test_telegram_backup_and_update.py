@@ -47,8 +47,8 @@ async def test_backup_file_reaches_the_bot(monkeypatch):
     async def backup(path):
         path.write_bytes(b"data")
 
-    monkeypatch.setattr(telegram_backup, "Bot", FakeBot)
-    monkeypatch.setattr(telegram_backup, "NativeTLSAiohttpSession", lambda **kwargs: None)
+    monkeypatch.setattr("aiogram.Bot", FakeBot)
+    monkeypatch.setattr("app.telegram.session.NativeTLSAiohttpSession", lambda **kwargs: None)
     monkeypatch.setattr(telegram_backup, "telegram_settings", settings)
     monkeypatch.setattr(telegram_backup, "create_backup", backup)
     await telegram_backup.send_backup("-100123")

@@ -171,7 +171,13 @@ function TunnelCard({ tunnel, servers }: { tunnel: Tunnel; servers: Server[] }) 
         </Button>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p dir="ltr">{tunnel.paths}</p>
+        <div dir="ltr" className="flex flex-wrap gap-1.5">
+          {tunnel.paths.split(',').map(path => (
+            <span key={path} className="bg-muted rounded-md px-2 py-0.5 text-xs">
+              {path}
+            </span>
+          ))}
+        </div>
         <p dir="ltr">{tunnel.forwards.map(f => `${f.listen_port} → ${f.target_port}/${f.protocol}`).join(' , ')}</p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setShow(!show)}>
@@ -201,14 +207,14 @@ export default function TunnelsPage() {
   const servers = useServers().data ?? []
   const { data, error } = useQuery({ queryKey: ['/api/tunnels'], queryFn: () => fetcher<Tunnel[]>('/api/tunnels') })
   return (
-    <div className="flex w-full flex-col gap-4 p-4">
+    <div className="flex w-full flex-col gap-4 pb-4">
       <PageHeader title="tunnels.title" description="tunnels.description" />
-      <div className="flex justify-end">
+      <div className="flex justify-end px-4">
         <AddTunnel servers={servers} />
       </div>
       {error && <p className="text-destructive text-sm">{errorMessage(error)}</p>}
       {data?.length === 0 && <p className="text-muted-foreground text-center text-sm">{t('tunnels.empty')}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 px-4 lg:grid-cols-2">
         {data?.map(tunnel => (
           <TunnelCard key={tunnel.id} tunnel={tunnel} servers={servers} />
         ))}

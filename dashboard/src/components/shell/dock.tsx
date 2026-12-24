@@ -5,9 +5,10 @@ import { SPRING, SPRING_SOFT, useMotionEnabled } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { AnimatePresence, MotionValue, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
+import { MobileNav } from './mobile-nav'
 import type { NavEntry } from './use-nav-model'
 
 const matches = (pathname: string, url: string, prefix?: boolean) => (url === '/' ? pathname === '/' : prefix ? pathname.startsWith(url) : pathname === url || pathname.startsWith(url + '/'))
@@ -120,12 +121,7 @@ export function Dock({ items }: { items: NavEntry[] }) {
   const enabled = useMotionEnabled()
   const { pathname } = useLocation()
   const mouse = useMotionValue(9999)
-  const mobileRef = useRef<HTMLElement>(null)
   const sideDesktop = dir === 'rtl' ? 'left' : 'right'
-
-  useEffect(() => {
-    mobileRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: enabled ? 'smooth' : 'auto' })
-  }, [pathname, enabled])
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -144,19 +140,7 @@ export function Dock({ items }: { items: NavEntry[] }) {
         ))}
       </motion.nav>
 
-      {/* Mobile: bottom dock, swipe sideways */}
-      <motion.nav
-        ref={mobileRef}
-        aria-label="Main"
-        initial={enabled ? { opacity: 0, y: 90 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={SPRING_SOFT}
-        className="glass-popover fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex gap-1 overflow-x-auto rounded-[28px] p-2 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map(entry => (
-          <DockItem key={entry.url + entry.title} entry={entry} active={isActive(entry, pathname)} side="top" pillId="dock-pill-m" />
-        ))}
-      </motion.nav>
+      <MobileNav items={items} />
     </TooltipProvider>
   )
 }

@@ -941,3 +941,14 @@ html.dark[data-tint='forest'] { --orb-1: 145 70% 42% / 0.32; --orb-2: 172 70% 42
 html[data-tint='rose'] { --orb-1: 350 90% 68% / 0.46; --orb-2: 295 80% 70% / 0.36; --orb-3: 15 90% 70% / 0.32; }
 html.dark[data-tint='rose'] { --orb-1: 350 85% 58% / 0.34; --orb-2: 295 75% 58% / 0.28; --orb-3: 15 85% 56% / 0.2; }
 body::before { transition: opacity 0.6s ease; }
+
+/* Phones: heavy blur makes scrolling stutter, so use a lighter one */
+@media (max-width: 767px) {
+  .glass-panel,
+  .glass-bar,
+  .glass-popover,
+  .glass-control {
+    -webkit-backdrop-filter: blur(min(var(--glass-blur), 8px));
+    backdrop-filter: blur(min(var(--glass-blur), 8px));
+  }
+}
