@@ -1,8 +1,0 @@
-{
-  "name": "Panel",
-  "short_name": "Panel",
-  "icons": [],
-  "theme_color": "#0b0d14",
-  "background_color": "#0b0d14",
-  "display": "standalone"
-}
