@@ -15,9 +15,10 @@ from app.models.server import (
     ServerUpdate,
     TunnelCreate,
     TunnelResponse,
+    TunnelSample,
     TunnelStatus,
 )
-from app.operation import jobs, server, tunnel
+from app.operation import jobs, server, tunnel, tunnel_monitor
 from app.utils import responses
 from app.utils.logger import get_logger
 
@@ -145,3 +146,9 @@ async def remove_tunnel(
     _: AdminDetails = Depends(require_owner),
 ):
     await tunnel.remove_tunnel(db, tunnel_id, force)
+
+
+@router.get("/tunnels/{tunnel_id}/history", response_model=list[TunnelSample])
+async def tunnel_history(tunnel_id: int, _: AdminDetails = Depends(require_owner)):
+    """One sample a minute for up to two hours, kept in memory."""
+    return tunnel_monitor.history(tunnel_id)

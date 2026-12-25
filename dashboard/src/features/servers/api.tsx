@@ -26,7 +26,7 @@ export interface Job {
 export const useServers = () => useQuery({ queryKey: ['/api/servers'], queryFn: () => fetcher<Server[]>('/api/servers') })
 
 /** Follows one background job and calls `onDone` when it succeeds. */
-export function useJob(onDone: () => void) {
+export function useJob(onDone: (job: Job) => void) {
   const [job, setJob] = useState<Job | null>(null)
   const [busy, setBusy] = useState(false)
   const done = useRef(onDone)
@@ -38,7 +38,7 @@ export function useJob(onDone: () => void) {
       try {
         const next = await fetcher<Job>(`/api/server-jobs/${job.id}`)
         setJob(next)
-        if (next.status === 'success') done.current()
+        if (next.status === 'success') done.current(next)
       } catch {
         setJob({ ...job }) // try again
       }
@@ -60,7 +60,8 @@ export function useJob(onDone: () => void) {
     }
   }
 
-  return { job, start, running: busy || job?.status === 'running' }
+  const reset = () => setJob(null)
+  return { job, start, reset, running: busy || job?.status === 'running' }
 }
 
 export function JobLog({ job }: { job: Job | null }) {

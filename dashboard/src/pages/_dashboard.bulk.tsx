@@ -29,6 +29,7 @@ const BulkPage = () => {
   const [activeTab, setActiveTab] = useState(allTabs[0].id)
 
   useEffect(() => {
+    if (!location.pathname.startsWith('/bulk')) return
     if (tabs.length === 0) {
       navigate('/settings/theme', { replace: true })
       return

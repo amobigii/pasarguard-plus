@@ -75,7 +75,7 @@ export function FormFlow<T extends FieldValues>({ form, icon: Icon, title, descr
   // Simple dialogs (one section): a compact frame with a header row instead of a step rail.
   if (visible.length === 1) {
     return (
-      <div className="flex flex-col" dir={dir}>
+      <div className="flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col" dir={dir}>
         <div className="flex items-center gap-3 px-6 pt-6 pe-14 lg:px-8 lg:pt-8">
           <div className="from-primary grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br to-cyan-400 text-white shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.9)]">
             <Icon className="size-5" />
@@ -85,7 +85,7 @@ export function FormFlow<T extends FieldValues>({ form, icon: Icon, title, descr
             <DialogDescription className={cn('text-muted-foreground mt-0.5 text-xs', !description && 'sr-only')}>{description ?? 'Form'}</DialogDescription>
           </div>
         </div>
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={SPRING_SOFT} className={cn('space-y-5 overflow-x-hidden overflow-y-auto px-6 py-6 lg:px-8', bodyClassName ?? 'max-h-[min(66dvh,640px)]')}>
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={SPRING_SOFT} className={cn('space-y-5 overflow-x-hidden overflow-y-auto px-4 py-4 lg:px-8 lg:py-6', bodyClassName ?? 'min-h-0 flex-1 lg:max-h-[min(66dvh,640px)]')}>
           {step.content}
         </motion.div>
         <div className="glass-bar border-[hsl(var(--glass-border-soft))] flex flex-wrap items-center justify-end gap-3 border-t px-6 py-4 lg:px-8">{footer}</div>
@@ -94,9 +94,9 @@ export function FormFlow<T extends FieldValues>({ form, icon: Icon, title, descr
   }
 
   return (
-    <div className="flex min-h-[540px] flex-col lg:flex-row" dir={dir}>
+    <div className="flex max-h-[calc(100dvh-1rem)] min-h-0 min-w-0 flex-col lg:max-h-none lg:min-h-[540px] lg:flex-row" dir={dir}>
       {/* Step rail */}
-      <aside className="border-[hsl(var(--glass-border-soft))] flex shrink-0 flex-col gap-4 border-b p-4 lg:w-72 lg:border-b-0 lg:border-e lg:p-6">
+      <aside className="border-[hsl(var(--glass-border-soft))] flex shrink-0 flex-col gap-4 border-b p-3 lg:w-72 lg:border-b-0 lg:border-e lg:p-6">
         <div className="flex items-center gap-3 pe-8 lg:pe-0">
           <div className="from-primary grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br to-cyan-400 text-white shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.9)]">
             <Icon className="size-5" />
@@ -139,8 +139,8 @@ export function FormFlow<T extends FieldValues>({ form, icon: Icon, title, descr
       </aside>
 
       {/* Focused step + action bar */}
-      <section className="flex min-w-0 flex-1 flex-col">
-        <div ref={bodyRef} className={cn('relative flex-1 overflow-x-hidden overflow-y-auto px-5 py-6 lg:px-9 lg:py-8', bodyClassName ?? 'max-h-[min(64dvh,600px)]')}>
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div ref={bodyRef} className={cn('relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 lg:px-9 lg:py-8', bodyClassName ?? 'lg:max-h-[min(64dvh,600px)]')}>
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={step.id}
@@ -164,7 +164,7 @@ export function FormFlow<T extends FieldValues>({ form, icon: Icon, title, descr
           </AnimatePresence>
         </div>
 
-        <div className="glass-bar border-[hsl(var(--glass-border-soft))] flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 lg:px-9">
+        <div className="glass-bar border-[hsl(var(--glass-border-soft))] flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 lg:gap-3 lg:px-9 lg:py-4">
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={safeIndex === 0} onClick={() => goTo(safeIndex - 1)}>
               <Chevron className="size-4" />

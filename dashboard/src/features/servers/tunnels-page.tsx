@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { JobLog, useJob, useServers, type Server } from './api'
 import { Field, Select, Tick } from './fields'
+import { TunnelMonitor } from './tunnel-monitor'
 
 interface Forward {
   listen_port: number
@@ -25,6 +26,7 @@ interface Tunnel {
   exit_server_id: number
   paths: string
   forwards: Forward[]
+  protection: string
 }
 
 interface Side {
@@ -35,7 +37,7 @@ interface Side {
 }
 
 const emptyRow = { listen: '', target: '', protocol: 'tcp' }
-const empty = { name: '', gateway: '', exit: '', ipv4: true, ipv6: false, gre: true, udp: true, tcp: false, mtu: '1320' }
+const empty = { name: '', gateway: '', exit: '', ipv4: true, ipv6: false, gre: true, udp: true, tcp: false, mtu: '1320', protection: 'none' }
 
 function AddTunnel({ servers }: { servers: Server[] }) {
   const { t } = useTranslation()
@@ -43,7 +45,15 @@ function AddTunnel({ servers }: { servers: Server[] }) {
   const [values, setValues] = useState(empty)
   const [rows, setRows] = useState([emptyRow])
   const set = (patch: Partial<typeof empty>) => setValues(current => ({ ...current, ...patch }))
-  const { job, start, running } = useJob(() => queryClient.invalidateQueries({ queryKey: ['/api/tunnels'] }))
+  const [open, setOpen] = useState(false)
+  const { job, start, reset, running } = useJob(() => {
+    queryClient.invalidateQueries({ queryKey: ['/api/tunnels'] })
+    toast.success(t('servers.done'))
+    setOpen(false)
+    setValues(empty)
+    setRows([emptyRow])
+    reset()
+  })
   const options: [string, string][] = [['', '—'], ...servers.filter(s => s.role_tunnel).map(s => [String(s.id), s.name] as [string, string])]
   const complete =
     values.name && values.gateway && values.exit && values.gateway !== values.exit && (values.ipv4 || values.ipv6) && (values.gre || values.udp || values.tcp) && rows.every(row => row.listen)
@@ -59,11 +69,12 @@ function AddTunnel({ servers }: { servers: Server[] }) {
       udp: values.udp,
       tcp: values.tcp,
       mtu: Number(values.mtu),
+      protection: values.protection,
       forwards: rows.map(row => ({ listen_port: Number(row.listen), target_port: Number(row.target || row.listen), protocol: row.protocol })),
     })
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button" className="gap-2">
           <Plus className="h-4 w-4" />
@@ -89,6 +100,16 @@ function AddTunnel({ servers }: { servers: Server[] }) {
           <Tick label="TCP" checked={values.tcp} onChange={tcp => set({ tcp })} />
           <Tick label="GRE (47)" checked={values.gre} onChange={gre => set({ gre })} />
         </div>
+        <Select
+          label={t('tunnels.protection')}
+          value={values.protection}
+          onChange={protection => set({ protection })}
+          options={[
+            ['none', t('tunnels.noProtection')],
+            ['wireguard', 'WireGuard (ChaCha20)'],
+            ['openvpn', 'OpenVPN (AES-256-GCM)'],
+          ]}
+        />
         {rows.map((row, index) => {
           const change = (patch: Partial<typeof emptyRow>) => setRows(rows.map((item, i) => (i === index ? { ...item, ...patch } : item)))
           return (
@@ -172,6 +193,9 @@ function TunnelCard({ tunnel, servers }: { tunnel: Tunnel; servers: Server[] }) 
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div dir="ltr" className="flex flex-wrap gap-1.5">
+          {tunnel.protection !== 'none' && (
+            <span className="bg-primary/15 text-primary rounded-md px-2 py-0.5 text-xs">🔒 {tunnel.protection === 'wireguard' ? 'WireGuard' : 'OpenVPN'}</span>
+          )}
           {tunnel.paths.split(',').map(path => (
             <span key={path} className="bg-muted rounded-md px-2 py-0.5 text-xs">
               {path}
@@ -179,6 +203,7 @@ function TunnelCard({ tunnel, servers }: { tunnel: Tunnel; servers: Server[] }) 
           ))}
         </div>
         <p dir="ltr">{tunnel.forwards.map(f => `${f.listen_port} → ${f.target_port}/${f.protocol}`).join(' , ')}</p>
+        <TunnelMonitor tunnelId={tunnel.id} />
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setShow(!show)}>
             {t('tunnels.status')}

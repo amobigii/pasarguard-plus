@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.db import GetDB
 from app.db.models import ManagedServer, Tunnel
 from app.models.server import Job, TunnelCreate, TunnelSide, TunnelStatus, require_ipv4
-from app.operation import jobs
+from app.operation import jobs, net_tuning, tunnel_crypto
 from app.operation.server import connect, get_server
 from app.operation.ssh import Remote
 
@@ -54,14 +54,28 @@ def config_text(tunnel: Tunnel, gateway: ManagedServer, exit_: ManagedServer, ro
 
 
 def forwards_text(tunnel: Tunnel) -> str:
-    target = f"10.99.{tunnel.number}.2"
+    if tunnel.protection in (None, "none"):
+        target = f"10.99.{tunnel.number}.2"
+    else:  # through the encrypted inner link
+        target = tunnel_crypto.inner_address(tunnel.number, "exit")
     return "".join(
         f"pg{index}\t{f['protocol']}\t{f['listen_port']}\t{target}\t{f['target_port']}\t1\n"
         for index, f in enumerate(tunnel.forwards, 1)
     )
 
 
-def apply_script(tunnel: Tunnel, gateway: ManagedServer, exit_: ManagedServer, role: str, archive: str) -> str:
+def apply_script(
+    tunnel: Tunnel,
+    gateway: ManagedServer,
+    exit_: ManagedServer,
+    role: str,
+    archive: str,
+    material: dict | None = None,
+) -> str:
+    protection = tunnel.protection or "none"
+    if material is None:
+        material = tunnel_crypto.generate(protection)
+    inner = tunnel_crypto.apply_script(protection, tunnel.name, tunnel.number, tunnel.mtu, role, material)
     base = f"/etc/smartgre/tunnels/{tunnel.name}"
     listen = ""
     if role == "gateway":
@@ -87,16 +101,18 @@ cat >{base}.forwards.tsv <<'FORWARDS'
 chmod 600 {base}.conf {base}.forwards.tsv
 printf 'net.ipv4.ip_forward=1\\nnet.ipv4.conf.all.rp_filter=2\\nnet.ipv4.conf.default.rp_filter=2\\n' >/etc/sysctl.d/99-smartgre.conf
 sysctl -q -p /etc/sysctl.d/99-smartgre.conf || true
-sgre --yes regen
+{net_tuning.SCRIPT}sgre --yes regen
 systemctl daemon-reload
 sgre --yes -t {tunnel.name} restart
 {"systemctl enable smartgre-fw >/dev/null 2>&1; sgre --yes fw apply" if role == "gateway" else ""}
 systemctl is-active --quiet smartgre@{tunnel.name}
-"""
+{inner}"""
 
 
 def remove_script(name: str) -> str:
-    return f"if [ -f /etc/smartgre/tunnels/{name}.conf ]; then sgre --yes remove {name}; fi"
+    return tunnel_crypto.remove_script(name) + (
+        f"if [ -f /etc/smartgre/tunnels/{name}.conf ]; then sgre --yes remove {name}; fi"
+    )
 
 
 async def _apply(server: ManagedServer, script_for_archive) -> None:
@@ -171,6 +187,7 @@ async def create_tunnel(db, request: TunnelCreate) -> Job:
         paths=request.paths,
         forwards=[f.model_dump() for f in request.forwards],
         mtu=request.mtu,
+        protection=request.protection,
     )
     _pending[tunnel.name] = tunnel
 
@@ -190,9 +207,12 @@ async def create_tunnel(db, request: TunnelCreate) -> Job:
 
 async def deploy(tunnel: Tunnel, gateway: ManagedServer, exit_: ManagedServer) -> None:
     """Set up the exit side first; undo both if either fails."""
+    material = tunnel_crypto.generate(tunnel.protection or "none")  # both sides need keys of the same set
     try:
         for server, role in ((exit_, "exit"), (gateway, "gateway")):
-            await _apply(server, lambda archive, role=role: apply_script(tunnel, gateway, exit_, role, archive))
+            await _apply(
+                server, lambda archive, role=role: apply_script(tunnel, gateway, exit_, role, archive, material)
+            )
     except Exception:
         for server in (gateway, exit_):
             try:
@@ -207,10 +227,14 @@ async def redeploy(db, tunnel_id: int) -> None:
     gateway, exit_ = await _servers(db, tunnel)
     for server, role in ((exit_, "exit"), (gateway, "gateway")):
         # the gateway ports are ours already, so restart through sgre instead of installing again
+        script = f"set -e\nsgre --yes -t {tunnel.name} restart\n"
+        if role == "gateway":
+            script += "sgre --yes fw apply\n"
+        if tunnel.protection != "none":
+            unit = "wg-quick" if tunnel.protection == "wireguard" else "openvpn"
+            script += f"systemctl restart {unit}@{tunnel_crypto.interface(tunnel.name)}\n"
         async with connect(server) as remote:
-            await remote.run(
-                f"sgre --yes -t {tunnel.name} restart" + (" && sgre --yes fw apply" if role == "gateway" else "")
-            )
+            await remote.run(script)
 
 
 async def remove_tunnel(db, tunnel_id: int, force: bool = False) -> None:

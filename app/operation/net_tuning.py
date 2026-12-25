@@ -17,8 +17,6 @@ _SETTINGS = (
 # unsupported keys are skipped: tuning must never make an installation fail
 SCRIPT = (
     "modprobe tcp_bbr >/dev/null 2>&1 || true\n"
-    "printf '%s\\n' "
-    + " ".join(f"'{setting}'" for setting in _SETTINGS)
-    + " >/etc/sysctl.d/99-pasarguard-net.conf\n"
+    "printf '%s\\n' " + " ".join(f"'{setting}'" for setting in _SETTINGS) + " >/etc/sysctl.d/99-pasarguard-net.conf\n"
     "sysctl -e -q -p /etc/sysctl.d/99-pasarguard-net.conf >/dev/null 2>&1 || true\n"
 )

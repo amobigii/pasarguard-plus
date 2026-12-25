@@ -1150,3 +1150,4 @@ class Tunnel(Base):
     paths: Mapped[str] = mapped_column(String(64))
     forwards: Mapped[list[Any]] = mapped_column(JSON(False))
     mtu: Mapped[int] = mapped_column(default=1320)
+    protection: Mapped[str] = mapped_column(String(16), default="none", server_default="none")

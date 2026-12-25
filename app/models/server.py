@@ -1,3 +1,4 @@
+import datetime
 import re
 from enum import Enum
 from ipaddress import IPv4Address, IPv6Address
@@ -88,6 +89,7 @@ class TunnelCreate(BaseModel):
     udp: bool = True
     tcp: bool = False
     forwards: list[Forward] = Field(min_length=1, max_length=64)
+    protection: str = Field(default="none", pattern=r"^(none|wireguard|openvpn)$")
     mtu: int = Field(default=1320, ge=1000, le=1500)
 
     @field_validator("name")
@@ -128,6 +130,7 @@ class TunnelResponse(BaseModel):
     paths: str
     forwards: list[Forward]
     mtu: int
+    protection: str
 
 
 class TunnelSide(BaseModel):
@@ -140,6 +143,16 @@ class TunnelSide(BaseModel):
 class TunnelStatus(BaseModel):
     gateway: TunnelSide
     exit: TunnelSide
+
+
+class TunnelSample(BaseModel):
+    time: datetime.datetime
+    up: bool
+    loss: float
+    latency_ms: float | None = None
+    rx_bytes_per_second: float = 0
+    tx_bytes_per_second: float = 0
+    paths: list[str] = Field(default_factory=list)
 
 
 class JobStatus(str, Enum):

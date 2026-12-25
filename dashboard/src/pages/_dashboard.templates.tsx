@@ -45,6 +45,7 @@ export default function TemplatesLayout() {
   }, [location.pathname])
 
   useEffect(() => {
+    if (!location.pathname.startsWith('/templates')) return
     if (visibleTabs.length === 0) return
     const currentTab = visibleTabs.find(tab => location.pathname === tab.url)
     if (!currentTab) {

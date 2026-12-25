@@ -26,10 +26,18 @@ function AddServer() {
   const { t } = useTranslation()
   const [values, setValues] = useState(emptyServer)
   const set = (patch: Partial<typeof emptyServer>) => setValues(current => ({ ...current, ...patch }))
-  const { job, start, running } = useJob(useRefresh())
+  const [open, setOpen] = useState(false)
+  const refresh = useRefresh()
+  const { job, start, reset, running } = useJob(() => {
+    refresh()
+    toast.success(t('servers.done'))
+    setOpen(false)
+    setValues(emptyServer)
+    reset()
+  })
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button" className="gap-2">
           <Plus className="h-4 w-4" />
@@ -70,7 +78,14 @@ function AddNode({ server }: { server: Server }) {
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState({ name: '', port: '', core: '' })
   const cores = useGetCoresSimple(undefined, { query: { enabled: open } }).data?.cores ?? []
-  const { job, start, running } = useJob(useRefresh())
+  const refresh = useRefresh()
+  const { job, start, reset, running } = useJob(() => {
+    refresh()
+    toast.success(t('servers.done'))
+    setOpen(false)
+    setValues({ name: '', port: '', core: '' })
+    reset()
+  })
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
