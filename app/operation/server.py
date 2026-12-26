@@ -6,7 +6,15 @@ from app.db import GetDB
 from app.db.crud.node import get_node, get_node_by_id
 from app.db.models import ManagedServer, Node, ServerNode, Tunnel
 from app.models.admin import AdminDetails
-from app.models.server import Job, ServerCreate, ServerNodeCreate, ServerNodeInfo, ServerResponse, ServerUpdate
+from app.models.server import (
+    Job,
+    ManagedNode,
+    ServerCreate,
+    ServerNodeCreate,
+    ServerNodeInfo,
+    ServerResponse,
+    ServerUpdate,
+)
 from app.operation import OperatorType, jobs, node_install, secrets_box, ssh
 from app.operation.node import NodeOperation
 
@@ -99,10 +107,53 @@ async def add_node(db, server_id: int, request: ServerNodeCreate, admin: AdminDe
                 node_id, container = await node_install.install_node(
                     remote, session, target.address, request, admin, job
                 )
-            session.add(ServerNode(node_id=node_id, server_id=server_id, container=container))
+            image = node_install.current_image()
+            session.add(ServerNode(node_id=node_id, server_id=server_id, container=container, image=image))
             await session.commit()
 
     return jobs.start(request.name, work)
+
+
+async def managed_nodes(db) -> list[ManagedNode]:
+    """Nodes the panel installed, and whether a newer node image is available for each."""
+    try:
+        current = node_install.current_image()
+    except OSError:
+        current = ""
+    links = (await db.execute(select(ServerNode))).scalars().all()
+    return [
+        ManagedNode(node_id=link.node_id, server_id=link.server_id, outdated=bool(current) and link.image != current)
+        for link in links
+    ]
+
+
+async def update_node(db, server_id: int, node_id: int) -> Job:
+    server = await get_server(db, server_id)
+    link = await db.get(ServerNode, node_id)
+    if link is None or link.server_id != server_id:
+        raise LookupError("Node not found on this server")
+    node_install.check_source()
+    node = await get_node_by_id(db, node_id)
+    name = f"update {node.name}"
+    if jobs.is_running(name):
+        raise ValueError("This node is already being updated")
+    address, container = server.address, link.container
+
+    async def work(job: Job):
+        image = node_install.current_image()
+        async with GetDB() as session:
+            target = await get_server(session, server_id)
+            jobs.add_line(job, f"Connecting to {address}")
+            async with connect(target) as remote:
+                archive = await node_install.upload_source(remote, container)
+                await remote.run(
+                    node_install.update_script(container, image, archive), lambda line: jobs.add_line(job, line)
+                )
+            updated = await session.get(ServerNode, node_id)
+            updated.image = image
+            await session.commit()
+
+    return jobs.start(name, work)
 
 
 async def _remove_panel_node(db, node_id: int, admin: AdminDetails) -> None:

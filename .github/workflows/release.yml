@@ -48,7 +48,7 @@ jobs:
           # the node tag is the hash of the bundled source, so a panel always gets the node it was built with
           hash=$(sha256sum node-source/node.tar.gz | cut -c1-12)
           label="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
-          docker build --label "$label" -t "$PANEL:${{ matrix.arch }}" .
+          docker build --label "$label" --build-arg APP_VERSION="${GITHUB_REF_NAME#v}" -t "$PANEL:${{ matrix.arch }}" .
           mkdir node-build && tar xzf node-source/node.tar.gz -C node-build
           docker build --label "$label" -t "$NODE:src-$hash" node-build
           mkdir dist

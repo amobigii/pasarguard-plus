@@ -9,6 +9,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { updateManagedNode, useNodeReleases } from '@/hooks/use-node-releases'
 import { JobLog, useJob, useServers, type Server } from './api'
 import { Field, Select, Tick } from './fields'
 
@@ -125,6 +126,7 @@ function ServerCard({ server }: { server: Server }) {
   const [busy, setBusy] = useState(false)
   const [v6, setV6] = useState(server.address_v6)
   const [password, setPassword] = useState('')
+  const { managed, isOutdated } = useNodeReleases()
 
   const call = async (url: string, method: 'PUT' | 'DELETE', body?: Record<string, unknown>) => {
     setBusy(true)
@@ -193,6 +195,22 @@ function ServerCard({ server }: { server: Server }) {
             <span>
               {node.name} <span dir="ltr">:{node.port}</span>
             </span>
+            <Button
+              type="button"
+              variant={isOutdated(node.node_id) ? 'default' : 'ghost'}
+              size="sm"
+              className="ms-auto"
+              disabled={busy}
+              onClick={async () => {
+                const link = managed(node.node_id)
+                if (!link || !window.confirm(t('panelUpdate.nodeConfirm', { name: node.name }))) return
+                setBusy(true)
+                await updateManagedNode(link, { loading: t('nodeModal.updatingNode'), success: t('nodeModal.updateNodeSuccess') })
+                setBusy(false)
+              }}
+            >
+              {t('panelUpdate.start')}
+            </Button>
             <Button type="button" variant="ghost" size="icon" aria-label={t('servers.delete')} disabled={busy} onClick={() => remove(`/api/servers/${server.id}/nodes/${node.node_id}`, node.name)}>
               <Trash2 className="text-destructive h-4 w-4" />
             </Button>

@@ -10,6 +10,7 @@ import { errorMessage } from './error-message'
 
 interface UpdateStatus {
   enabled: boolean
+  upload_allowed: boolean
   status: '' | 'queued' | 'running' | 'success' | 'failed'
   log: string
 }
@@ -49,9 +50,9 @@ export default function UpdateCard() {
     <Card>
       <CardHeader>
         <CardTitle>{t('panelUpdate.title')}</CardTitle>
-        <CardDescription>{t(data.enabled ? 'panelUpdate.description' : 'panelUpdate.disabled')}</CardDescription>
+        <CardDescription>{t(data.upload_allowed ? 'panelUpdate.description' : 'panelUpdate.uploadDisabled')}</CardDescription>
       </CardHeader>
-      {data.enabled && (
+      {data.upload_allowed && (
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input

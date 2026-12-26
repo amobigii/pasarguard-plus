@@ -41,6 +41,7 @@ class HysteriaSettings(BaseModel):
 class MasqueSettings(BaseModel):
     password: str = Field(default_factory=random_password, min_length=1)
 
+
 class SSHSettings(BaseModel):
     """SSH tunnel account. The password alone identifies the user on the node."""
 

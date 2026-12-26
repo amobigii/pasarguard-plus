@@ -50,7 +50,7 @@ export const useNodeListColumns = ({
 }: UseNodeListColumnsProps) => {
   const { t } = useTranslation()
   const { latestVersion: latestXrayVersion, hasUpdate: hasXrayUpdate } = useXrayReleases()
-  const { latestVersion: latestNodeVersion, hasUpdate: hasNodeUpdate } = useNodeReleases()
+  const { latestVersion: latestNodeVersion, isOutdated } = useNodeReleases()
 
   return useMemo<ListColumn<NodeResponse>[]>(
     () => [
@@ -86,7 +86,7 @@ export const useNodeListColumns = ({
           const isXrayBackend = !isNonXrayCoreType(resolvedCoreType)
           const coreUpdateVersion = node.xray_version ?? coreVersion
           const hasCoreUpdate = !!(isXrayBackend && coreUpdateVersion && latestXrayVersion && hasXrayUpdate(coreUpdateVersion))
-          const hasNodeVersionUpdate = !!latestNodeVersion && !!node.node_version && hasNodeUpdate(node.node_version)
+          const hasNodeVersionUpdate = isOutdated(node.id)
 
           if (!coreVersion && !node.node_version) return null
 
@@ -200,6 +200,6 @@ export const useNodeListColumns = ({
           ]
         : []),
     ],
-    [t, onEdit, onToggleStatus, coresData, canUpdate, canDelete, canReconnect, canUpdateCore, canReadStats, latestXrayVersion, hasXrayUpdate, latestNodeVersion, hasNodeUpdate],
+    [t, onEdit, onToggleStatus, coresData, canUpdate, canDelete, canReconnect, canUpdateCore, canReadStats, latestXrayVersion, hasXrayUpdate, latestNodeVersion, isOutdated],
   )
 }

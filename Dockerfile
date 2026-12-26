@@ -26,6 +26,8 @@ FROM python:$PYTHON_VERSION-slim-bookworm
 COPY --from=builder /build /code
 WORKDIR /code
 
+ARG APP_VERSION=""
+ENV PANEL_VERSION="$APP_VERSION"
 ENV PATH="/code/.venv/bin:$PATH"
 
 # Keep the runtime trust store explicit. Outbound notification clients use it

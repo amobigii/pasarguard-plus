@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleFadingArrowUp, Power, PowerOff, RefreshCcw, Trash2, WifiSync } from 'lucide-react'
+import { Power, PowerOff, RefreshCcw, Trash2, WifiSync } from 'lucide-react'
 import Node from '@/features/nodes/components/node'
 import {
   useBulkDeleteNodes,
@@ -8,7 +8,6 @@ import {
   useBulkEnableNodes,
   useBulkReconnectNodes,
   useBulkResetNodesUsage,
-  useBulkUpdateNodes,
   useGetNodes,
   useModifyNode,
   useGetCoresSimple,
@@ -45,7 +44,7 @@ import { SortableGridItem } from '@/components/common/sortable-grid-item'
 
 const NODES_PER_PAGE = 15
 
-type BulkNodeActionType = 'delete' | 'disable' | 'enable' | 'reset' | 'reconnect' | 'update'
+type BulkNodeActionType = 'delete' | 'disable' | 'enable' | 'reset' | 'reconnect'
 
 interface BulkActionDialogConfig {
   title: string
@@ -87,7 +86,6 @@ export default function NodesList() {
   const bulkEnableNodesMutation = useBulkEnableNodes()
   const bulkResetNodesUsageMutation = useBulkResetNodesUsage()
   const bulkReconnectNodesMutation = useBulkReconnectNodes()
-  const bulkUpdateNodesMutation = useBulkUpdateNodes()
   const reorderNodesMutation = useReorderNodes()
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -555,30 +553,6 @@ export default function NodesList() {
     }
   }
 
-  const handleBulkUpdate = async () => {
-    if (!canUpdateNodeCore || !selectedNodeIds.length) return
-
-    try {
-      const response = await bulkUpdateNodesMutation.mutateAsync({
-        data: {
-          ids: selectedNodeIds,
-        },
-      })
-      toast.success(t('success', { defaultValue: 'Success' }), {
-        description: t('nodes.bulkUpdateSuccess', {
-          count: response.count,
-          defaultValue: '{{count}} nodes updated successfully.',
-        }),
-      })
-      clearSelection()
-      setBulkAction(null)
-      invalidateNodeQueries()
-    } catch (error: any) {
-      toast.error(t('error', { defaultValue: 'Error' }), {
-        description: error?.data?.detail || error?.message || t('nodes.bulkUpdateFailed', { defaultValue: 'Failed to update selected nodes.' }),
-      })
-    }
-  }
 
   const selectedCount = selectedNodeIds.length
   const nodeCandidates = (nodesResponse?.nodes || []).concat(allNodes || [])
@@ -645,16 +619,6 @@ export default function NodesList() {
               } as BulkActionItem,
             ]
           : []),
-        ...(canUpdateNodeCore
-          ? [
-              {
-                key: 'update',
-                label: t('nodeModal.updateNode', { defaultValue: 'Update Node' }),
-                icon: CircleFadingArrowUp,
-                onClick: () => setBulkAction('update'),
-              } as BulkActionItem,
-            ]
-          : []),
       ]
     : []
 
@@ -709,16 +673,6 @@ export default function NodesList() {
       actionLabel: t('nodeModal.reconnect', { defaultValue: 'Reconnect' }),
       onConfirm: handleBulkReconnect,
       isPending: bulkReconnectNodesMutation.isPending,
-    },
-    update: {
-      title: t('nodes.bulkUpdateTitle', { defaultValue: 'Update Selected Nodes' }),
-      description: t('nodes.bulkUpdatePrompt', {
-        count: selectedCount,
-        defaultValue: 'Are you sure you want to update {{count}} selected nodes?',
-      }),
-      actionLabel: t('nodeModal.updateNode', { defaultValue: 'Update Node' }),
-      onConfirm: handleBulkUpdate,
-      isPending: bulkUpdateNodesMutation.isPending,
     },
   }
   const activeBulkActionConfig = bulkAction ? bulkActionConfigs[bulkAction] : null
@@ -828,8 +782,8 @@ export default function NodesList() {
                   <h3 className="text-lg font-semibold">{t('nodes.noNodes')}</h3>
                   <p className="text-muted-foreground mx-auto max-w-2xl">
                     {t('nodes.noNodesDescription')}{' '}
-                    <a href="https://github.com/PasarGuard/node" target="_blank" rel="noopener noreferrer" className="text-primary font-medium underline-offset-4 hover:underline">
-                      Node
+                    <a href="#/nodes/servers" className="text-primary font-medium underline-offset-4 hover:underline">
+                      {t('servers.title')}
                     </a>{' '}
                     {t('nodes.noNodesDescription2', { defaultValue: 'and connect it to the panel.' })}
                   </p>

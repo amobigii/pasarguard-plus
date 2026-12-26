@@ -9,6 +9,7 @@ from app.db import AsyncSession, get_db
 from app.models.admin import AdminDetails
 from app.models.server import (
     Job,
+    ManagedNode,
     ServerCreate,
     ServerNodeCreate,
     ServerResponse,
@@ -152,3 +153,17 @@ async def remove_tunnel(
 async def tunnel_history(tunnel_id: int, _: AdminDetails = Depends(require_owner)):
     """One sample a minute for up to two hours, kept in memory."""
     return tunnel_monitor.history(tunnel_id)
+
+
+@router.get("/managed-nodes", response_model=list[ManagedNode])
+async def managed_nodes(db: AsyncSession = Depends(get_db), _: AdminDetails = Depends(require_owner)):
+    return await server.managed_nodes(db)
+
+
+@router.post("/servers/{server_id}/nodes/{node_id}/update", response_model=Job, status_code=status.HTTP_202_ACCEPTED)
+@errors
+async def update_node(
+    server_id: int, node_id: int, db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(require_owner)
+):
+    logger.warning(f'Node {node_id} update started by "{admin.username}"')
+    return await server.update_node(db, server_id, node_id)

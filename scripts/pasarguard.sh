@@ -393,6 +393,7 @@ cmd_install() {
   fi
   wait_panel || die "Installation finished with errors"
   info "PasarGuard is installed. Manage it with: ${B}pasarguard${N}"
+  enable_update_watcher || warn "Updates from the panel are not available (systemd is missing)"
   if [ -z "$(env_get UVICORN_SSL_CERTFILE)" ]; then
     echo "No SSL: first run on your computer:  ssh -L $port:127.0.0.1:$port root@$(public_ip)"
   fi
@@ -402,14 +403,14 @@ cmd_install() {
 
 cmd_update() {
   need_root; need_install
-  local source=${1:-}
-  [ -n "$source" ] || ask source "New source (folder, zip, tar.gz or git URL)" "$REPO_URL"
+  local source=${1:-$REPO_URL}
   fetch_source "$source" || die "Could not get the source"
   cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
   docker tag "$IMAGE" "$IMAGE-previous" 2>/dev/null
   get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
   if apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
+    [ -f "$DATA_DIR/update/enabled" ] || "$BIN" web-updates on || true
   else
     err "The new version failed, going back to the previous one"
     docker tag "$IMAGE-previous" "$IMAGE"; apply
@@ -475,6 +476,7 @@ cmd_backup() {
   info "Saved $DATA_DIR/backups/$name"
   # keep the newest 7
   find "$DATA_DIR/backups" -name 'pasarguard-*.pgbak' 2>/dev/null | sort -r | tail -n +8 | xargs -r rm -f
+  return 0 # pruning old files must not turn a good backup into a failed one
 }
 
 cmd_restore() {
@@ -503,51 +505,71 @@ cmd_auto_backup() {
 }
 
 # ---------------------------------------------------------------- update from the panel
-cmd_web_updates() {
-  need_root; need_install
-  local choice=${1:-} dir=$DATA_DIR/update
-  [ -n "$choice" ] || ask choice "Updates from the panel: on or off" on
-  case $choice in
-    on)
-      command -v systemctl >/dev/null || { err "systemd is required"; return 1; }
-      warn "The panel owner will be able to run code on this server as root by uploading a panel source."
-      mkdir -p "$dir"
-      cat >"$UNIT_DIR/pasarguard-update.path" <<UNIT
+# The watcher runs on the host. It only ever installs the latest release, unless uploading a source
+# was also allowed: that flag lives in $APP_DIR, which the panel container cannot write to.
+enable_update_watcher() {
+  command -v systemctl >/dev/null || return 1
+  local dir=$DATA_DIR/update
+  mkdir -p "$dir"
+  cat >"$UNIT_DIR/pasarguard-update.path" <<UNIT
 [Unit]
-Description=Watch for a PasarGuard update uploaded in the panel
+Description=Watch for a PasarGuard update requested in the panel
 
 [Path]
+PathExists=$dir/request-latest
 PathExists=$dir/request
 
 [Install]
 WantedBy=multi-user.target
 UNIT
-      cat >"$UNIT_DIR/pasarguard-update.service" <<UNIT
+  cat >"$UNIT_DIR/pasarguard-update.service" <<UNIT
 [Unit]
 Description=Update PasarGuard
 
 [Service]
 Type=oneshot
-Environment=PG_APP_DIR=$APP_DIR PG_DATA_DIR=$DATA_DIR
+Environment=HOME=/root PG_APP_DIR=$APP_DIR PG_DATA_DIR=$DATA_DIR
 ExecStart=$BIN apply-update
 UNIT
-      systemctl daemon-reload && systemctl enable --now pasarguard-update.path || return 1
-      touch "$dir/enabled"; info "Enabled" ;;
+  systemctl daemon-reload && systemctl enable --now pasarguard-update.path >/dev/null 2>&1 || return 1
+  touch "$dir/enabled"
+}
+
+cmd_web_updates() {
+  need_root; need_install
+  local choice=${1:-} dir=$DATA_DIR/update
+  [ -n "$choice" ] || ask choice "Updates from the panel: on, upload or off" on
+  case $choice in
+    on)
+      enable_update_watcher || { err "systemd is required"; return 1; }
+      rm -f "$APP_DIR/allow-upload" "$dir/allow-upload"
+      info "The panel can now install the latest release" ;;
+    upload)
+      enable_update_watcher || { err "systemd is required"; return 1; }
+      warn "The panel owner will be able to run code on this server as root by uploading a panel source."
+      touch "$APP_DIR/allow-upload" "$dir/allow-upload"; info "Uploading a source is allowed" ;;
     off)
       systemctl disable --now pasarguard-update.path 2>/dev/null
-      rm -f "$UNIT_DIR/pasarguard-update.path" "$UNIT_DIR/pasarguard-update.service" "$dir/enabled" "$dir/request"
+      rm -f "$UNIT_DIR/pasarguard-update.path" "$UNIT_DIR/pasarguard-update.service" \
+        "$APP_DIR/allow-upload" "$dir/allow-upload" "$dir/enabled" "$dir/request" "$dir/request-latest"
       systemctl daemon-reload 2>/dev/null; info "Disabled" ;;
-    *) err "Use on or off"; return 1 ;;
+    *) err "Use on, upload or off"; return 1 ;;
   esac
 }
 
 cmd_apply_update() {
   need_root; need_install
-  local dir=$DATA_DIR/update
-  [ -f "$dir/enabled" ] && [ -f "$dir/request" ] || return 0
-  rm -f "$dir/request"
+  local dir=$DATA_DIR/update source=''
+  [ -f "$dir/enabled" ] || { rm -f "$dir/request" "$dir/request-latest"; return 0; }
+  if [ -f "$dir/request-latest" ]; then
+    source=$REPO_URL
+  elif [ -f "$dir/request" ] && [ -f "$APP_DIR/allow-upload" ]; then
+    source=$dir/source.zip
+  fi
+  rm -f "$dir/request" "$dir/request-latest"
+  [ -n "$source" ] || return 0
   echo running >"$dir/status"
-  if (PG_NONINTERACTIVE=1 cmd_update "$dir/source.zip") >"$dir/log" 2>&1; then
+  if (PG_NONINTERACTIVE=1 cmd_update "$source") >"$dir/log" 2>&1; then
     echo success >"$dir/status"
   else
     echo failed >"$dir/status"
@@ -611,7 +633,7 @@ pasarguard start|stop|restart|status|logs|enable|disable
 pasarguard settings|port|path|edit|ssl
 pasarguard backup|restore [file]|autobackup
 pasarguard firewall|bbr
-pasarguard web-updates on|off   allow updates from the panel
+pasarguard web-updates on|upload|off   updates from the panel
 <src> = folder, .zip, .tar.gz or git URL of the panel source
 TXT
 }
@@ -654,7 +676,7 @@ menu() {
   local labels=("Install" "Update" "Uninstall" "Generate one-time owner token" "View settings" "Change port"
     "Change dashboard path" "SSL certificate" "Edit configuration" "Start" "Stop" "Restart" "Status" "Logs"
     "Enable autostart" "Disable autostart" "Backup now" "Restore backup" "Daily automatic backup"
-    "Firewall" "Network tuning (BBR)" "Updates from the panel (on/off)")
+    "Firewall" "Network tuning (BBR)" "Updates from the panel")
   while true; do
     echo; echo "${B}──── PasarGuard ────${N}"
     local i

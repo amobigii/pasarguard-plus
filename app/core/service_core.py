@@ -39,7 +39,12 @@ def validate_port_list(value, field: str) -> list[int]:
 
 
 def validate_int(value, field: str, minimum: int = 0, maximum: int | None = None) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < minimum or (maximum is not None and value > maximum):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < minimum
+        or (maximum is not None and value > maximum)
+    ):
         bounds = f"between {minimum} and {maximum}" if maximum is not None else f"{minimum} or more"
         raise ValueError(f"{field} must be an integer {bounds}")
     return value

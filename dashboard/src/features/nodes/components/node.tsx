@@ -48,13 +48,13 @@ export default function Node({
   const dir = useDirDetection()
   const [showUpdateCoreDialog, setShowUpdateCoreDialog] = useState(false)
   const { latestVersion: latestXrayVersion, hasUpdate: hasXrayUpdate } = useXrayReleases()
-  const { latestVersion: latestNodeVersion, hasUpdate: hasNodeUpdate } = useNodeReleases()
+  const { latestVersion: latestNodeVersion, isOutdated } = useNodeReleases()
   const coreVersion = node.core_version ?? node.xray_version
   const resolvedCoreType = coresData?.cores?.find(c => c.id === node.core_config_id)?.type ?? null
   const isXrayBackend = !isNonXrayCoreType(resolvedCoreType)
   const coreUpdateVersion = node.xray_version ?? coreVersion
   const hasCoreUpdate = !!(isXrayBackend && coreUpdateVersion && latestXrayVersion && hasXrayUpdate(coreUpdateVersion))
-  const hasNodeVersionUpdate = !!latestNodeVersion && !!node.node_version && hasNodeUpdate(node.node_version)
+  const hasNodeVersionUpdate = isOutdated(node.id)
 
   const getStatusConfig = () => {
     switch (node.status) {

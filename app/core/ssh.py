@@ -51,7 +51,9 @@ class SSHConfig(ServiceCoreConfig):
 
         self["max_sessions_per_user"] = validate_int(self.get("max_sessions_per_user", 0), "max_sessions_per_user")
         self["idle_timeout_seconds"] = validate_int(self.get("idle_timeout_seconds", 0), "idle_timeout_seconds")
-        self["dial_timeout_seconds"] = validate_int(self.get("dial_timeout_seconds", 10), "dial_timeout_seconds", 1, 120)
+        self["dial_timeout_seconds"] = validate_int(
+            self.get("dial_timeout_seconds", 10), "dial_timeout_seconds", 1, 120
+        )
 
         allow_private = self.get("allow_private_networks", False)
         if not isinstance(allow_private, bool):

@@ -66,10 +66,16 @@ def container_name(name: str) -> str:
     return f"pg-node-{slug}-{secrets.token_hex(3)}"
 
 
-def build_script(container: str, port: int | None, image: str, archive: str | None) -> str:
-    """Shell script run as root on the server. All interpolated values are quoted."""
+def current_image() -> str:
+    """The node image this panel installs: tagged with the hash of the bundled source."""
+    if NODE_IMAGE:
+        return NODE_IMAGE
+    return f"pasarguard-node-local:{hashlib.sha256(NODE_SOURCE.read_bytes()).hexdigest()[:12]}"
+
+
+def prepare_image_script(container: str, image: str, archive: str | None) -> str:
+    """Make sure the server has the node image."""
     quoted_image = shlex.quote(image)
-    directory = f"/var/lib/pg-nodes/{container}"
     if archive:
         # ready image from the registry, else from the release file, else build the bundled source
         digest = image.rsplit(":", 1)[-1]
@@ -96,6 +102,58 @@ rm -f {shlex.quote(archive)}
 """
     else:
         prepare = f"docker pull {quoted_image}\n"
+    return prepare
+
+
+def update_script(container: str, image: str, archive: str | None) -> str:
+    """Recreate a node on the current image, keeping its settings. The old one comes back if the new one fails."""
+    directory = f"/var/lib/pg-nodes/{container}"
+    return f"""set -eu
+exec 2>&1
+{prepare_image_script(container, image, archive)}
+{net_tuning.SCRIPT}port=$(sed -n 's/^SERVICE_PORT=//p' {directory}/node.env)
+[ -n "$port" ] || {{ echo "Node settings not found on the server"; exit 1; }}
+docker rm -f {container}-old >/dev/null 2>&1 || true
+docker stop {container} >/dev/null
+docker rename {container} {container}-old
+device=""
+[ -e /dev/net/tun ] && device="--device /dev/net/tun"
+restore() {{
+  docker rm -f {container} >/dev/null 2>&1 || true
+  docker rename {container}-old {container}
+  docker start {container} >/dev/null
+  echo "Update failed; the previous version is running again"
+  exit 1
+}}
+docker run -d --name {container} --restart unless-stopped --network host --cap-add NET_ADMIN $device \\
+  --env-file {directory}/node.env -v {directory}:/var/lib/pg-node {shlex.quote(image)} >/dev/null || restore
+for _ in $(seq 30); do
+  if [ -n "$(ss -Hltn "sport = :$port")" ]; then
+    docker rm -f {container}-old >/dev/null 2>&1 || true
+    echo "Node updated"
+    exit 0
+  fi
+  sleep 1
+done
+docker logs --tail 30 {container}
+restore
+"""
+
+
+async def upload_source(remote: Remote, container: str) -> str | None:
+    """Send the bundled source in case no ready image can be downloaded."""
+    if NODE_IMAGE:
+        return None
+    archive = f"/tmp/{container}.tar.gz"
+    await remote.upload(archive, await asyncio.to_thread(NODE_SOURCE.read_bytes))
+    return archive
+
+
+def build_script(container: str, port: int | None, image: str, archive: str | None) -> str:
+    """Shell script run as root on the server. All interpolated values are quoted."""
+    directory = f"/var/lib/pg-nodes/{container}"
+    quoted_image = shlex.quote(image)
+    prepare = prepare_image_script(container, image, archive)
     return f"""set -eu
 exec 2>&1
 if ! command -v docker >/dev/null 2>&1; then
@@ -156,14 +214,8 @@ async def install_node(
     certificate, key = generate_certificate(address)
     api_key = str(uuid.uuid4())
 
-    archive = None
-    if NODE_IMAGE:
-        image = NODE_IMAGE
-    else:
-        source = await asyncio.to_thread(NODE_SOURCE.read_bytes)
-        image = f"pasarguard-node-local:{hashlib.sha256(source).hexdigest()[:12]}"
-        archive = f"/tmp/{container}.tar.gz"
-        await remote.upload(archive, source)
+    image = await asyncio.to_thread(current_image)
+    archive = await upload_source(remote, container)
 
     environment = (
         f"API_KEY={api_key}\nSERVICE_PROTOCOL=grpc\nNODE_HOST=0.0.0.0\n"

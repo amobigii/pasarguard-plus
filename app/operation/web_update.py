@@ -14,6 +14,7 @@ from app.operation.state_dir import state_dir
 
 class UpdateStatus(BaseModel):
     enabled: bool
+    upload_allowed: bool = False
     status: str = ""  # "", "queued", "running", "success" or "failed"
     log: str = ""
 
@@ -33,8 +34,14 @@ def _read(path: Path, limit: int = 8000) -> str:
 
 def get_status() -> UpdateStatus:
     directory = update_dir()
-    status = "queued" if (directory / "request").exists() else _read(directory / "status").strip()
-    return UpdateStatus(enabled=(directory / "enabled").exists(), status=status, log=_read(directory / "log"))
+    queued = (directory / "request").exists() or (directory / "request-latest").exists()
+    status = "queued" if queued else _read(directory / "status").strip()
+    return UpdateStatus(
+        enabled=(directory / "enabled").exists(),
+        upload_allowed=(directory / "allow-upload").exists(),
+        status=status,
+        log=_read(directory / "log"),
+    )
 
 
 def queue_update(upload: Path) -> None:
@@ -51,3 +58,10 @@ def queue_update(upload: Path) -> None:
     upload.chmod(0o600)
     upload.replace(directory / "source.zip")
     (directory / "request").touch()
+
+
+def queue_latest() -> None:
+    """Ask the host to install the latest release. The request carries no data the host would run."""
+    directory = update_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "request-latest").touch()

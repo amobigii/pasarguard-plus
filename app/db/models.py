@@ -1137,6 +1137,7 @@ class ServerNode(Base):
     )
     server_id: Mapped[int] = mapped_column(ForeignKey("managed_servers.id", ondelete="CASCADE"), index=True)
     container: Mapped[str] = mapped_column(String(64))
+    image: Mapped[str] = mapped_column(String(256), default="", server_default="")
 
 
 class Tunnel(Base):

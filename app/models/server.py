@@ -58,6 +58,12 @@ class ServerNodeInfo(BaseModel):
     port: int
 
 
+class ManagedNode(BaseModel):
+    node_id: int
+    server_id: int
+    outdated: bool
+
+
 class ServerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -1,115 +1,53 @@
+import { errorMessage } from '@/features/maintenance/error-message'
+import { useAdmin } from '@/hooks/use-admin'
+import { fetcher } from '@/service/http'
+import { queryClient } from '@/utils/query-client'
+import { isOwner } from '@/utils/rbac'
 import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
 
-interface CachedRelease {
-  version: string
-  url: string
-  timestamp: number
+interface ManagedNode {
+  node_id: number
+  server_id: number
+  outdated: boolean
 }
 
-interface NodeReleaseResult {
-  latestVersion: string | null
-  releaseUrl: string | null
-  isLoading: boolean
-  hasUpdate: (currentVersion: string | null) => boolean
-}
-
-const GITHUB_API_URL = 'https://api.github.com/repos/PasarGuard/node/releases/latest'
-const CACHE_KEY = 'pg_node_release'
-const CACHE_DURATION = 10 * 60 * 1000
-
-function compareVersions(current: string, latest: string): number {
-  const currentParts = current
-    .trim()
-    .replace(/^v/i, '')
-    .split(/[\.-]/)
-    .filter(p => !isNaN(Number(p)))
-    .map(Number)
-  const latestParts = latest
-    .trim()
-    .replace(/^v/i, '')
-    .split(/[\.-]/)
-    .filter(p => !isNaN(Number(p)))
-    .map(Number)
-
-  for (let i = 0; i < Math.max(currentParts.length, latestParts.length); i++) {
-    const curr = currentParts[i] || 0
-    const lat = latestParts[i] || 0
-    if (curr < lat) return -1
-    if (curr > lat) return 1
-  }
-  return 0
-}
-
-function getCached(): CachedRelease | null {
-  try {
-    const cached = localStorage.getItem(CACHE_KEY)
-    if (!cached) return null
-    return JSON.parse(cached)
-  } catch {
-    return null
-  }
-}
-
-function setCache(version: string, url: string): void {
-  try {
-    const data: CachedRelease = { version, url, timestamp: Date.now() }
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data))
-  } catch {
-    return
-  }
-}
-
-async function fetchLatestNodeRelease(): Promise<{ version: string; url: string } | null> {
-  const cached = getCached()
-  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return { version: cached.version, url: cached.url }
-  }
-
-  try {
-    const response = await fetch(GITHUB_API_URL, {
-      referrerPolicy: 'no-referrer',
-      credentials: 'omit',
-      headers: { Accept: 'application/vnd.github.v3+json' },
-    })
-
-    if (!response.ok) {
-      return cached ? { version: cached.version, url: cached.url } : null
-    }
-
-    const data = await response.json()
-    const version = data.tag_name?.trim().replace(/^v/i, '') || ''
-    const url = data.html_url || ''
-
-    if (version) setCache(version, url)
-    return { version, url }
-  } catch {
-    return cached ? { version: cached.version, url: cached.url } : null
-  }
-}
-
-export function useNodeReleases(): NodeReleaseResult {
-  const { data, isLoading } = useQuery({
-    queryKey: ['github-node-release-check'],
-    queryFn: fetchLatestNodeRelease,
-    staleTime: CACHE_DURATION,
-    gcTime: CACHE_DURATION * 2,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchInterval: CACHE_DURATION,
-    retry: 1,
+/** Nodes installed by this panel can be updated by it (over SSH); others are updated on their own server. */
+export function useNodeReleases() {
+  const { admin } = useAdmin()
+  const { data } = useQuery({
+    queryKey: ['/api/managed-nodes'],
+    queryFn: () => fetcher<ManagedNode[]>('/api/managed-nodes'),
+    enabled: isOwner(admin),
+    staleTime: 60_000,
   })
-
-  const hasUpdate = (currentVersion: string | null) => {
-    if (!currentVersion || !data?.version) return false
-    const cleanCurrent = currentVersion.trim().replace(/^v/i, '')
-    const cleanLatest = data.version.trim().replace(/^v/i, '')
-    return compareVersions(cleanCurrent, cleanLatest) < 0
-  }
-
+  const find = (nodeId: number) => data?.find(node => node.node_id === nodeId)
   return {
-    latestVersion: data?.version || null,
-    releaseUrl: data?.url || null,
-    isLoading,
-    hasUpdate,
+    latestVersion: null as string | null,
+    managed: find,
+    isOutdated: (nodeId: number) => !!find(nodeId)?.outdated,
   }
+}
+
+interface Job {
+  id: string
+  status: 'running' | 'success' | 'failed'
+  log: string[]
+}
+
+async function runUpdate(node: ManagedNode) {
+  let job = await fetcher<Job>(`/api/servers/${node.server_id}/nodes/${node.node_id}/update`, { method: 'POST' })
+  while (job.status === 'running') {
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    job = await fetcher<Job>(`/api/server-jobs/${job.id}`)
+  }
+  await queryClient.invalidateQueries()
+  if (job.status === 'failed') throw new Error(job.log.slice(-3).join('\n'))
+}
+
+/** Update one managed node and report progress in a toast. */
+export function updateManagedNode(node: ManagedNode, messages: { loading: string; success: string }) {
+  const work = runUpdate(node)
+  toast.promise(work, { ...messages, error: errorMessage })
+  return work.catch(() => undefined)
 }

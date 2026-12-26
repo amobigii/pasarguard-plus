@@ -1,3 +1,4 @@
+import { updateManagedNode, useNodeReleases } from '@/hooks/use-node-releases'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -6,7 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Activity, CircleFadingArrowUp, Loader2, Map as MapIcon, MoreVertical, Package, Pencil, Power, PowerOff, RefreshCcw, RotateCcw, Trash2, WifiSync } from 'lucide-react'
 import { toast } from 'sonner'
 import { queryClient } from '@/utils/query-client'
-import { CoresSimpleResponse, NodeResponse, useReconnectNode, useRemoveNode, useResetNodeUsage, useSyncNode, useUpdateNode } from '@/service/api'
+import { CoresSimpleResponse, NodeResponse, useReconnectNode, useRemoveNode, useResetNodeUsage, useSyncNode } from '@/service/api'
 import useDirDetection from '@/hooks/use-dir-detection'
 import UserOnlineStatsDialog from '@/features/users/dialogs/user-online-stats-modal'
 import UpdateCoreDialog from '@/features/nodes/dialogs/update-core-modal'
@@ -235,7 +236,8 @@ export default function NodeActionsMenu({
   const syncNodeMutation = useSyncNode()
   const reconnectNodeMutation = useReconnectNode()
   const resetNodeUsageMutation = useResetNodeUsage()
-  const updateNodeMutation = useUpdateNode()
+  const { managed } = useNodeReleases()
+  const managedNode = managed(node.id)
   const getMenuStateSnapshot = useCallback(() => ensureNodeActionsMenuState(node), [node])
   const menuState = useSyncExternalStore(
     useCallback(listener => subscribeNodeActionsMenuState(node.id, listener), [node.id]),
@@ -379,27 +381,10 @@ export default function NodeActionsMenu({
   }
 
   const handleUpdateNode = async () => {
-    if (!canUpdateCore) return
-
+    if (!managedNode || !window.confirm(t('panelUpdate.nodeConfirm', { name: node.name }))) return
     setUpdatingNode(true)
-    try {
-      await updateNodeMutation.mutateAsync({
-        nodeId: node.id,
-      })
-      toast.success(t('nodeModal.updateNodeSuccess', { defaultValue: 'Node updated successfully' }))
-      queryClient.invalidateQueries({ queryKey: ['/api/nodes'] })
-      queryClient.invalidateQueries({ queryKey: ['/api/nodes/simple'] })
-      queryClient.invalidateQueries({ queryKey: [`/api/node/${node.id}`] })
-    } catch (error: any) {
-      toast.error(
-        t('nodeModal.updateNodeFailed', {
-          message: error?.message || 'Unknown error',
-          defaultValue: 'Failed to update node: {message}',
-        }),
-      )
-    } finally {
-      setUpdatingNode(false)
-    }
+    await updateManagedNode(managedNode, { loading: t('nodeModal.updatingNode'), success: t('nodeModal.updateNodeSuccess') })
+    setUpdatingNode(false)
   }
 
   return (
@@ -485,7 +470,7 @@ export default function NodeActionsMenu({
                 </DropdownMenuItem>
               )}
               {secondaryActionCount > 0 && coreActionCount > 0 && <DropdownMenuSeparator />}
-              {canUpdateCore && !isWireGuard && (
+              {canUpdateCore && !isWireGuard && !managedNode && (
                 <>
                   <DropdownMenuItem
                     onSelect={e => {
@@ -509,7 +494,7 @@ export default function NodeActionsMenu({
                   </DropdownMenuItem>
                 </>
               )}
-              {canUpdateCore && (
+              {managedNode && (
                 <DropdownMenuItem
                   onSelect={e => {
                     e.stopPropagation()

@@ -1,3 +1,4 @@
+import { PanelUpdateBanner } from '@/features/maintenance/panel-update-banner'
 import AdminStatisticsCard from '@/features/dashboard/components/admin-statistics-card'
 import DashboardStatistics from '@/features/dashboard/components/dashboard-statistics'
 import WorkersHealthCard from '@/features/dashboard/components/workers-health-card'
@@ -104,6 +105,7 @@ const Dashboard = () => {
         <PageHeader title="dashboard" description="dashboardDescription" buttonIcon={Bookmark} buttonText="quickActions.title" onButtonClick={handleOpenQuickActions} />
         <Separator />
       </div>
+      <PanelUpdateBanner />
 
       <div className="w-full px-3 pt-2 sm:px-4">
         <div className="flex flex-col gap-4 sm:gap-6">
