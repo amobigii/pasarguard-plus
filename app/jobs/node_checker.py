@@ -578,8 +578,11 @@ async def initialize_nodes():
         if not db_nodes:
             logger.warning("Attention: You have no node, you need to have at least one node")
         else:
-            await node_operator.connect_nodes_bulk(db, db_nodes)
-            startup_log("All nodes' cores have been started.")
+            try:
+                await node_operator.connect_nodes_bulk(db, db_nodes)
+                startup_log("All nodes' cores have been started.")
+            except Exception:  # the health check retries; the panel must start so the node can be fixed
+                logger.exception("Could not start the nodes")
 
     set_on_leadership_lost(_reset_health_streaks)
 

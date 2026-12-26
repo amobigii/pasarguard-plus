@@ -512,7 +512,9 @@ class NodeOperation(BaseOperation):
                 pass
 
         type = backend_type_for_core(core.type)
-        NodeOperation._in_flight_connects.add(db_node.id)
+        # read now: the ORM object may be detached from its session by the time the start returns
+        node_id = db_node.id
+        NodeOperation._in_flight_connects.add(node_id)
 
         try:
             info = await NodeOperation._start_or_attach_node(
@@ -588,7 +590,7 @@ class NodeOperation(BaseOperation):
                 "old_status": old_status,
             }
         finally:
-            NodeOperation._in_flight_connects.discard(db_node.id)
+            NodeOperation._in_flight_connects.discard(node_id)
 
     async def _connect_single_node_background(self, node_id: int, *, force_start: bool = False) -> None:
         try:
@@ -940,6 +942,22 @@ class NodeOperation(BaseOperation):
         async def connect_single(node: Node) -> dict | None:
             if node is None or node.status in (NodeStatus.disabled, NodeStatus.limited):
                 return
+
+            node_id, old_status = node.id, node.status
+            try:
+                return await start_node(node)
+            except Exception as exc:  # one broken node must not stop the others, or the panel
+                logger.exception(f"Failed to connect node with id {node_id}")
+                return {
+                    "node_id": node_id,
+                    "status": NodeStatus.error,
+                    "message": f"{type(exc).__name__}: {exc}"[:1020],
+                    "xray_version": "",
+                    "node_version": "",
+                    "old_status": old_status,
+                }
+
+        async def start_node(node: Node) -> dict | None:
 
             async with sem:
                 try:

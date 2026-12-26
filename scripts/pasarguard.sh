@@ -411,6 +411,10 @@ cmd_update() {
   if apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
     [ -f "$DATA_DIR/update/enabled" ] || "$BIN" web-updates on || true
+  elif docker logs "$CONTAINER" 2>&1 | grep 'Running upgrade' >/dev/null; then
+    # the previous version cannot open an upgraded database, so going back would only make it worse
+    rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self
+    die "The new version upgraded the database but did not come up. It stays installed; check: pasarguard logs"
   else
     err "The new version failed, going back to the previous one"
     docker tag "$IMAGE-previous" "$IMAGE"; apply
