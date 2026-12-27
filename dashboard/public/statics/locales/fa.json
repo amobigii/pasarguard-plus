@@ -86,7 +86,8 @@
     "yes": "بله، آپدیت کن",
     "changes": "تغییرات",
     "nodeConfirm": "نود «{{name}}» آپدیت شود؟ چند لحظه ری‌استارت می‌شود.",
-    "uploadDisabled": "آپلود سورس دلخواه خاموش است. برای فعال کردن روی سرور اجرا کنید: pasarguard web-updates upload"
+    "uploadDisabled": "آپلود سورس دلخواه خاموش است. برای فعال کردن روی سرور اجرا کنید: pasarguard web-updates upload",
+    "stuck": "سرور درخواست آپدیت را دریافت نکرد. روی سرور اجرا کنید: pasarguard update"
   },
   "nodeInstall": {
     "title": "نصب خودکار نود",

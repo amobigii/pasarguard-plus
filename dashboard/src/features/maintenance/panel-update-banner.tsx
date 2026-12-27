@@ -35,6 +35,15 @@ export function PanelUpdateBanner() {
     refetchInterval: started ? 4000 : false,
   })
   const busy = started || data?.status === 'queued' || data?.status === 'running'
+  const [stuck, setStuck] = useState(false)
+
+  // the server picks a request up within seconds; a long "queued" means nothing is watching for it
+  useEffect(() => {
+    setStuck(false)
+    if (data?.status !== 'queued') return
+    const timer = window.setTimeout(() => setStuck(true), 45_000)
+    return () => window.clearTimeout(timer)
+  }, [data?.status])
 
   useEffect(() => {
     if (!started) return
@@ -70,7 +79,7 @@ export function PanelUpdateBanner() {
                 {t('panelUpdate.available')} <span dir="ltr">v{latestVersion}</span>
               </p>
               <p className="text-muted-foreground text-xs">
-                {busy ? t('panelUpdate.status.running') : data && !data.enabled ? t('panelUpdate.disabled') : confirming ? t('panelUpdate.confirm') : t('panelUpdate.hint')}
+                {stuck ? t('panelUpdate.stuck') : busy ? t('panelUpdate.status.running') : data && !data.enabled ? t('panelUpdate.disabled') : confirming ? t('panelUpdate.confirm') : t('panelUpdate.hint')}
               </p>
             </div>
           </div>

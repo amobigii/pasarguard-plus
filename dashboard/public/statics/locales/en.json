@@ -86,7 +86,8 @@
     "yes": "Yes, update",
     "changes": "What changed",
     "nodeConfirm": "Update node \"{{name}}\"? It restarts for a moment.",
-    "uploadDisabled": "Uploading a custom source is off. To allow it, run on the server: pasarguard web-updates upload"
+    "uploadDisabled": "Uploading a custom source is off. To allow it, run on the server: pasarguard web-updates upload",
+    "stuck": "The server did not pick up the update. On the server run: pasarguard update"
   },
   "nodeInstall": {
     "title": "Auto install node",

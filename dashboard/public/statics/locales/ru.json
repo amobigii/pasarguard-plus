@@ -86,7 +86,8 @@
     "yes": "Да, обновить",
     "changes": "Что нового",
     "nodeConfirm": "Обновить узел «{{name}}»? Он ненадолго перезапустится.",
-    "uploadDisabled": "Загрузка своего кода отключена. Чтобы разрешить, выполните на сервере: pasarguard web-updates upload"
+    "uploadDisabled": "Загрузка своего кода отключена. Чтобы разрешить, выполните на сервере: pasarguard web-updates upload",
+    "stuck": "Сервер не принял запрос. Выполните на сервере: pasarguard update"
   },
   "nodeInstall": {
     "title": "Автоустановка узла",

@@ -1,4 +1,4 @@
-import { createServiceCoreConfigJson, isServiceCoreType } from '@/features/nodes/forms/service-core'
+import { isServiceCoreType, type ServiceCoreType } from '@/features/nodes/forms/service-core'
 import { CoreResponse, CoreResponseList, getGetAllCoresQueryKey, useBulkDeleteCores, useGetAllCores, useModifyCoreConfig, useReorderCoreConfigs } from '@/service/api'
 import Core from './core'
 import { lazy, Suspense, useState, useEffect, useMemo, useCallback } from 'react'
@@ -46,6 +46,7 @@ export default function Cores({ cores, onDuplicateCore, onDeleteCore, canCreate 
   const [selectedCoreIds, setSelectedCoreIds] = useState<number[]>([])
   const [bulkAction, setBulkAction] = useState<'delete' | null>(null)
   const [isCoreConfigModalOpen, setIsCoreConfigModalOpen] = useState(false)
+  const [newCoreType, setNewCoreType] = useState<ServiceCoreType | undefined>(undefined)
   const [isEditingCoreInModal, setIsEditingCoreInModal] = useState(false)
   const [editingCoreIdInModal, setEditingCoreIdInModal] = useState<number | undefined>(undefined)
   const coreConfigForm = useForm<CoreConfigFormValues>({
@@ -66,8 +67,11 @@ export default function Cores({ cores, onDuplicateCore, onDeleteCore, canCreate 
 
   const { data: coresData, isLoading, isFetching, refetch } = useGetAllCores({})
 
-  const openCoreConfigModalForCreate = useCallback(() => {
+  const openCoreConfigModalForCreate = useCallback((preset?: unknown) => {
     if (!canCreate) return
+
+    // the type the new core starts with; anything else (a click event) means the default
+    setNewCoreType(isServiceCoreType(preset) ? preset : undefined)
 
     setIsEditingCoreInModal(false)
     setEditingCoreIdInModal(undefined)
@@ -119,10 +123,9 @@ export default function Cores({ cores, onDuplicateCore, onDeleteCore, canCreate 
   useEffect(() => {
     const createType = location.state?.createType
     if (!isServiceCoreType(createType) || !canCreate) return
-    coreConfigForm.reset({ ...coreConfigFormDefaultValues, name: '', type: createType, config: createServiceCoreConfigJson(createType) })
-    openCoreConfigModalForCreate()
+    openCoreConfigModalForCreate(createType)
     navigate(location.pathname, { replace: true, state: null })
-  }, [location.state, location.pathname, canCreate, coreConfigForm, navigate, openCoreConfigModalForCreate])
+  }, [location.state, location.pathname, canCreate, navigate, openCoreConfigModalForCreate])
 
   const handleToggleStatus = async (core: CoreResponse) => {
     if (!canUpdate) return
@@ -382,6 +385,7 @@ export default function Cores({ cores, onDuplicateCore, onDeleteCore, canCreate 
             onOpenChange={handleCoreConfigModalOpenChange}
             form={coreConfigForm}
             editingCore={isEditingCoreInModal}
+            newCoreType={newCoreType}
             editingCoreId={editingCoreIdInModal}
           />
         </Suspense>

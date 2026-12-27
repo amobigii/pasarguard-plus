@@ -1,6 +1,6 @@
 import { serviceCoreLabels, serviceCoreTypes } from '@/features/nodes/forms/service-core'
 import { ServiceCoreFields } from '@/features/nodes/components/cores/service-core-fields'
-import { createServiceCoreConfigJson, isNonXrayCoreType, isServiceCoreType } from '@/features/nodes/forms/service-core'
+import { createServiceCoreConfigJson, isNonXrayCoreType, isServiceCoreType, type ServiceCoreType } from '@/features/nodes/forms/service-core'
 import { CodeEditorPanel } from '@/components/common/code-editor-panel'
 import { CopyButton } from '@/components/common/copy-button'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -48,6 +48,8 @@ interface CoreConfigModalProps {
   form: UseFormReturn<CoreConfigFormValues>
   editingCore: boolean
   editingCoreId?: number
+  /** Type a new core starts with (Xray when omitted). */
+  newCoreType?: ServiceCoreType
 }
 
 interface ValidationResult {
@@ -63,7 +65,7 @@ type DataFieldProps = {
   defaultMessage: string
 }
 
-export default function CoreConfigModal({ isDialogOpen, onOpenChange, form, editingCore, editingCoreId }: CoreConfigModalProps) {
+export default function CoreConfigModal({ isDialogOpen, onOpenChange, form, editingCore, editingCoreId, newCoreType }: CoreConfigModalProps) {
   const { t } = useTranslation()
   const dir = useDirDetection()
   const isMobile = useIsMobile()
@@ -542,8 +544,8 @@ export default function CoreConfigModal({ isDialogOpen, onOpenChange, form, edit
         // Reset form for new core
         form.reset({
           name: '',
-          type: 'xray',
-          config: DEFAULT_XRAY_CORE_CONFIG_JSON,
+          type: newCoreType ?? 'xray',
+          config: newCoreType ? createServiceCoreConfigJson(newCoreType) : DEFAULT_XRAY_CORE_CONFIG_JSON,
           excluded_inbound_ids: [],
           fallback_id: [],
           restart_nodes: true,
@@ -567,7 +569,7 @@ export default function CoreConfigModal({ isDialogOpen, onOpenChange, form, edit
         }
       }, 300)
     }
-  }, [isDialogOpen, editingCore, form, isMobile])
+  }, [isDialogOpen, editingCore, newCoreType, form, isMobile])
 
   // Cleanup on modal close
   useEffect(() => {

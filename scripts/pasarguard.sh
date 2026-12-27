@@ -410,7 +410,7 @@ cmd_update() {
   get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
   if apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
-    [ -f "$DATA_DIR/update/enabled" ] || "$BIN" web-updates on || true
+    "$BIN" refresh-watcher || true # with the new script, so its changes take effect
   elif docker logs "$CONTAINER" 2>&1 | grep 'Running upgrade' >/dev/null; then
     # the previous version cannot open an upgraded database, so going back would only make it worse
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self
@@ -535,7 +535,9 @@ Type=oneshot
 Environment=HOME=/root PG_APP_DIR=$APP_DIR PG_DATA_DIR=$DATA_DIR
 ExecStart=$BIN apply-update
 UNIT
-  systemctl daemon-reload && systemctl enable --now pasarguard-update.path >/dev/null 2>&1 || return 1
+  systemctl daemon-reload && systemctl enable pasarguard-update.path >/dev/null 2>&1 || return 1
+  # restart, not just start: a watcher left running by an older version keeps its old settings
+  systemctl restart pasarguard-update.path >/dev/null 2>&1 || return 1
   touch "$dir/enabled"
 }
 
@@ -668,6 +670,7 @@ run() {
     bbr) cmd_bbr ;;
     web-updates) cmd_web_updates "$@" ;;
     apply-update) cmd_apply_update ;;
+    refresh-watcher) need_root; need_install; enable_update_watcher ;;
     help | -h | --help) usage ;;
     *) usage; return 1 ;;
   esac
