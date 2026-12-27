@@ -58,3 +58,10 @@ def test_node_certificate_fits_database_column():
     certificate, key = generate_certificate("203.0.113.5")
     assert len(certificate) < 2048
     assert "PRIVATE KEY" in key
+
+
+def test_long_core_version_fits_the_status_column():
+    from app.db.crud.node import _fit_version
+
+    assert len(_fit_version("sshvpn 1.0 (golang.org/x/crypto/ssh)")) == 32
+    assert _fit_version(None) == ""

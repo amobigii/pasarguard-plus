@@ -584,8 +584,8 @@ async def update_node_status(
         .values(
             status=status,
             message=message,
-            xray_version=xray_version,
-            node_version=node_version,
+            xray_version=_fit_version(xray_version),
+            node_version=_fit_version(node_version),
             last_status_change=datetime.now(UTC),
         )
     )
@@ -604,6 +604,11 @@ async def update_node_status(
         db_node = (await db.execute(select(Node).where(Node.id == db_node.id))).scalar_one()
 
     return db_node
+
+
+def _fit_version(value: str | None) -> str:
+    """Cores report free text; a value longer than the column would make MySQL reject the whole status update."""
+    return (value or "")[: Node.__table__.c.xray_version.type.length]
 
 
 def _table_model(table: UsageTable):
@@ -656,6 +661,8 @@ async def bulk_update_node_status(
     now = datetime.now(UTC)
     for upd in updates:
         upd["now"] = now
+        upd["xray_version"] = _fit_version(upd.get("xray_version"))
+        upd["node_version"] = _fit_version(upd.get("node_version"))
 
     # Execute using connection-level execute (bypasses ORM, allows bindparam with WHERE)
     conn = await db.connection()
