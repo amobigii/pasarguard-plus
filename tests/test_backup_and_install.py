@@ -65,3 +65,29 @@ def test_long_core_version_fits_the_status_column():
 
     assert len(_fit_version("sshvpn 1.0 (golang.org/x/crypto/ssh)")) == 32
     assert _fit_version(None) == ""
+
+
+async def test_failed_connection_is_shown_on_the_node(monkeypatch):
+    from app.db.models import NodeStatus
+    from app.operation import node as operation
+
+    written = []
+
+    class Database:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def commit(self):
+            written.append("commit")
+
+    async def update(db, updates):
+        written.extend(updates)
+
+    monkeypatch.setattr(operation, "GetDB", Database)
+    monkeypatch.setattr(operation, "bulk_update_node_status", update)
+    await operation.NodeOperation._mark_connection_failed(7, RuntimeError("no SSH backend"))
+    assert written[0]["status"] == NodeStatus.error
+    assert "no SSH backend" in written[0]["message"] and written[-1] == "commit"

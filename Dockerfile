@@ -20,6 +20,13 @@ ADD . /build
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
+# The published node bridge only knows Xray and WireGuard. vendor/ holds the copy extended for the
+# SSH, OpenVPN, AnyConnect, IKEv2 and MTProto cores; the check fails the build if it did not take.
+RUN site=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))') \
+    && rm -rf "$site/PasarGuardNodeBridge" \
+    && cp -r vendor/PasarGuardNodeBridge "$site/PasarGuardNodeBridge" \
+    && .venv/bin/python check_bridge.py
+
 
 FROM python:$PYTHON_VERSION-slim-bookworm
 

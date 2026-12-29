@@ -598,6 +598,28 @@ class NodeOperation(BaseOperation):
                 await self._connect_single_impl(db, node_id, force_start=force_start)
         except Exception as exc:
             logger.error(f"Background node connection failed for node {node_id}: {exc}")
+            await self._mark_connection_failed(node_id, exc)
+
+    @staticmethod
+    async def _mark_connection_failed(node_id: int, error: Exception) -> None:
+        """Show the reason on the node instead of leaving it on "connecting"."""
+        try:
+            async with GetDB() as db:
+                await bulk_update_node_status(
+                    db,
+                    [
+                        {
+                            "node_id": node_id,
+                            "status": NodeStatus.error,
+                            "message": f"{type(error).__name__}: {error}"[:1020],
+                            "xray_version": "",
+                            "node_version": "",
+                        }
+                    ],
+                )
+                await db.commit()
+        except Exception:
+            logger.exception(f"Could not record the failure of node {node_id}")
 
     @staticmethod
     def _warn_short_keep_alive(node_name: str, keep_alive: int) -> None:
