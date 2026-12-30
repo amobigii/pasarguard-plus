@@ -103,6 +103,14 @@ export const subscriptionSchema = z.object({
   clients_limit: z.number().int().optional(),
   support_url: z.string().url('Please enter a valid URL').optional().or(z.literal('')),
   profile_title: z.string().optional(),
+  brand_name: z.string().max(64).optional(),
+  brand_subtitle: z.string().max(128).optional(),
+  brand_logo_url: z
+    .string()
+    .max(200000)
+    .regex(/^(https:\/\/|data:image\/(png|jpeg|webp);)/, 'https:// or data:image/...')
+    .optional()
+    .or(z.literal('')),
   announce: z.string().max(128, 'Announcement must be 128 characters or less').optional(),
   announce_url: z.string().optional().or(z.literal('')),
   allow_browser_config: z.boolean().optional(),

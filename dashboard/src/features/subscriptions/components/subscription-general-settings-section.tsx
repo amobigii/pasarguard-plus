@@ -131,6 +131,48 @@ export function SubscriptionGeneralSettingsSection({ form }: SubscriptionGeneral
 
         <FormField
           control={form.control}
+          name="brand_name"
+          render={({ field }) => (
+            <FormItem className="space-y-2">
+              <FormLabel className="text-xs font-medium sm:text-sm">{t('settings.subscriptions.general.brand_name')}</FormLabel>
+              <FormControl>
+                <Input {...field} value={field.value ?? ''} className="text-xs sm:text-sm" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="brand_subtitle"
+          render={({ field }) => (
+            <FormItem className="space-y-2">
+              <FormLabel className="text-xs font-medium sm:text-sm">{t('settings.subscriptions.general.brand_subtitle')}</FormLabel>
+              <FormControl>
+                <Input {...field} value={field.value ?? ''} className="text-xs sm:text-sm" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="brand_logo_url"
+          render={({ field }) => (
+            <FormItem className="space-y-2">
+              <FormLabel className="text-xs font-medium sm:text-sm">{t('settings.subscriptions.general.brand_logo_url')}</FormLabel>
+              <FormControl>
+                <Input {...field} value={field.value ?? ''} className="text-xs sm:text-sm" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
           name="announce"
           render={({ field }) => (
             <FormItem className="space-y-2">

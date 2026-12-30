@@ -340,6 +340,9 @@ export interface AdminContactInfo {
   discord_webhook?: string | null;
   sub_domain?: string | null;
   profile_title?: string | null;
+  brand_name?: string;
+  brand_subtitle?: string;
+  brand_logo_url?: string;
   support_url?: string | null;
   custom_variables?: CustomVariable[];
   notification_enable?: UserNotificationEnable | null;
@@ -377,6 +380,9 @@ export interface AdminCreate {
   sub_template?: string | null;
   sub_domain?: string | null;
   profile_title?: string | null;
+  brand_name?: string;
+  brand_subtitle?: string;
+  brand_logo_url?: string;
   support_url?: string | null;
   custom_variables?: CustomVariable[] | null;
   note?: string | null;
@@ -452,6 +458,9 @@ export interface AdminDetails {
   discord_webhook?: string | null;
   sub_domain?: string | null;
   profile_title?: string | null;
+  brand_name?: string;
+  brand_subtitle?: string;
+  brand_logo_url?: string;
   support_url?: string | null;
   custom_variables?: CustomVariable[];
   notification_enable?: UserNotificationEnable | null;
@@ -485,6 +494,9 @@ export interface AdminModify {
   sub_template?: string | null;
   sub_domain?: string | null;
   profile_title?: string | null;
+  brand_name?: string;
+  brand_subtitle?: string;
+  brand_logo_url?: string;
   support_url?: string | null;
   custom_variables?: CustomVariable[] | null;
   note?: string | null;
@@ -2351,6 +2363,9 @@ export interface Subscription {
   update_interval?: number;
   support_url?: string;
   profile_title?: string;
+  brand_name?: string;
+  brand_subtitle?: string;
+  brand_logo_url?: string;
   /** @maxLength 128 */
   announce?: string;
   announce_url?: string;

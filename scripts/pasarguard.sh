@@ -83,8 +83,13 @@ fetch_source() {
     *.tar.gz | *.gz) tar xzf "$from" -C "$work" || return 1 ;;
     *) [ -d "$from" ] || { err "Source not found: $from"; return 1; }; mkdir "$work/repo" && cp -a "$from/." "$work/repo/" ;;
   esac
-  root=$(find "$work" -maxdepth 3 -name main.py -printf '%h\n' | head -1)
-  if [ -z "$root" ] || [ ! -f "$root/Dockerfile" ]; then err "This is not a PasarGuard panel source"; rm -rf "$work"; return 1; fi
+  # cli/ has a main.py too: the project root is the one that also has the Dockerfile
+  root=''
+  local candidate
+  while IFS= read -r candidate; do
+    if [ -f "$candidate/Dockerfile" ]; then root=$candidate; break; fi
+  done < <(find "$work" -maxdepth 3 -type f -name main.py -printf '%h\n')
+  if [ -z "$root" ]; then err "This is not a PasarGuard panel source"; rm -rf "$work"; return 1; fi
   rm -rf "$SRC_DIR.new"; mkdir -p "$APP_DIR"; mv "$root" "$SRC_DIR.new"; rm -rf "$work"
 }
 

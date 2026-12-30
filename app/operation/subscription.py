@@ -737,6 +737,11 @@ class SubscriptionOperation(BaseOperation):
         return {
             "user": SubscriptionUserResponse.model_validate(user),
             "links": links,
+            "brand": {
+                "name": sub_settings.brand_name or "PasarGuard Plus",
+                "subtitle": sub_settings.brand_subtitle or {"fa": "پنل اشتراک", "en": "Subscription panel"},
+                "logoUrl": sub_settings.brand_logo_url,
+            },
             "announce": formatted_announce,
             "announce_url": self._format_announce_url(sub_settings, format_variables),
             "apps": self._make_apps_import_urls(

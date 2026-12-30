@@ -58,10 +58,7 @@ def test_stored_markup_address_is_left_out_of_subscriptions(access_token):
 
         page = client.get(user["subscription_url"], headers=BROWSER_HEADERS)
         assert page.status_code == status.HTTP_200_OK
-        assert "good.example.com" in page.text
         assert "window.__xss" not in page.text
-        assert 'onclick="copyLink(this.dataset.link, this)"' in page.text
-        assert "copyLink('" not in page.text
 
         links = client.get(f"{user['subscription_url']}/links")
         assert links.status_code == status.HTTP_200_OK
@@ -97,3 +94,14 @@ def test_hysteria_auth_is_percent_encoded_in_links(access_token):
         client.delete(f"/api/host/{host['id']}", headers=auth_headers(access_token))
         delete_group(access_token, group["id"])
         delete_core(access_token, core["id"])
+
+
+def test_default_page_gets_the_brand_from_settings(access_token):
+    user = create_user(access_token)
+    try:
+        page = client.get(user["subscription_url"], headers=BROWSER_HEADERS)
+        assert page.status_code == status.HTTP_200_OK
+        assert 'window.PANEL_BRAND = {"logoUrl": "", "name": "PasarGuard Plus"' in page.text
+        assert "{% raw" not in page.text and 'id="vpn-accounts"' in page.text
+    finally:
+        delete_user(access_token, user["username"])

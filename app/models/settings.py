@@ -336,6 +336,18 @@ class Subscription(BaseModel):
     custom_variables: list[CustomVariable] = Field(default_factory=list)
     # Subscription updates (client user agents) kept per user, 0 or less keeps all
     clients_limit: int = Field(default=10)
+    # Name, slogan and logo shown on the built-in subscription page
+    brand_name: str = Field(default="", max_length=64)
+    brand_subtitle: str = Field(default="", max_length=128)
+    brand_logo_url: str = Field(default="", max_length=200_000)
+
+    @field_validator("brand_logo_url")
+    @classmethod
+    def validate_brand_logo_url(cls, value: str) -> str:
+        value = value.strip()
+        if value and not value.startswith(("https://", "data:image/png;", "data:image/jpeg;", "data:image/webp;")):
+            raise ValueError("The logo must be an https address or a PNG, JPEG or WebP data URL")
+        return value
 
     @field_validator("url_prefix")
     @classmethod
