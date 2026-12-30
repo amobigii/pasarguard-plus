@@ -5,6 +5,7 @@ import plistlib
 import ssl
 import uuid
 import zipfile
+from typing import ClassVar
 
 from app.models.subscription import SubscriptionInboundData
 
@@ -105,3 +106,35 @@ class IKEv2Profiles(_ProfileArchive):
         if ca := options.get("ca_cert"):
             content.append(payload("com.apple.security.root", PayloadContent=ssl.PEM_cert_to_DER_cert(ca.strip())))
         return plistlib.dumps(payload("Configuration", PayloadContent=content))
+
+
+class VPNAccounts(BaseSubscription):
+    """Per-host login details of the account-based VPN protocols, for the subscription page."""
+
+    PROTOCOLS = ("openvpn", "ipsec", "ocserv", "ssh")
+    BUILDERS: ClassVar[dict[str, type[_ProfileArchive]]] = {"openvpn": OpenVPNProfiles, "ipsec": IKEv2Profiles}
+
+    def __init__(self):
+        self.proxy_remarks = []
+        self.items: list[dict] = []
+
+    def add(self, remark: str, address: str, inbound: SubscriptionInboundData, settings: dict):
+        user_id = settings.get("_user_id")
+        password = settings.get("password")
+        if inbound.protocol not in self.PROTOCOLS or user_id is None or not password:
+            return
+        item = {
+            "protocol": inbound.protocol,
+            "remark": remark,
+            "host": str(address).strip("[]"),
+            "port": inbound.port,
+            "username": str(user_id),
+            "password": password,
+        }
+        if builder := self.BUILDERS.get(inbound.protocol):
+            item["content"] = builder().build(remark, address, inbound, str(user_id), password)
+            item["extension"] = builder.EXTENSION
+        self.items.append(item)
+
+    def render(self) -> list[dict]:
+        return self.items

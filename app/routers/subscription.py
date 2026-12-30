@@ -87,6 +87,22 @@ async def get_sub_user_usage(
     return await subscription_operator.get_user_usage(db, token=token, query=query)
 
 
+@router.get("/{token}/files")
+async def user_subscription_files(
+    token: str, db: AsyncSession = Depends(get_db), headers=Depends(get_subscription_headers)
+):
+    """VPN accounts (OpenVPN, IKEv2, AnyConnect, SSH) with a download path for the profile files."""
+    items = await subscription_operator.user_subscription_files(db, token, headers.model_dump())
+    return JSONResponse(content=items, headers={"cache-control": "no-store"})
+
+
+@router.get("/{token}/files/{index}")
+async def user_subscription_file(
+    token: str, index: int, db: AsyncSession = Depends(get_db), headers=Depends(get_subscription_headers)
+):
+    return await subscription_operator.user_subscription_file(db, token, index, headers.model_dump())
+
+
 @router.get("/{token}/{client_type}")
 async def user_subscription_with_client_type(
     request: Request,

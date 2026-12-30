@@ -71,8 +71,7 @@
   },
   "panelUpdate": {
     "title": "面板更新",
-    "description": "上传新的面板源码（zip）。会先备份，然后重启面板。",
-    "disabled": "要启用按钮，请在服务器运行：pasarguard web-updates on",
+    "disabled": "要启用按钮，请在服务器运行：pasarguard update",
     "start": "更新",
     "confirm": "面板将重启。现在更新吗？",
     "status": {
@@ -86,7 +85,6 @@
     "yes": "是，立即更新",
     "changes": "更新内容",
     "nodeConfirm": "更新节点「{{name}}」？节点会短暂重启。",
-    "uploadDisabled": "上传自定义源码已关闭。如需开启，请在服务器运行：pasarguard web-updates upload",
     "stuck": "服务器未处理更新请求。请在服务器上运行：pasarguard update"
   },
   "nodeInstall": {

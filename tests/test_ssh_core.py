@@ -89,10 +89,10 @@ def _inbound(port=2222):
 
 def test_ssh_link_and_singbox_outbound():
     links = StandardLinks()
-    links.add("my ssh", "203.0.113.5", _inbound(), {"password": "p@ss/w:rd"})
-    assert links.links == ["ssh://user:p%40ss%2Fw%3Ard@203.0.113.5:2222#my%20ssh"]
+    links.add("my ssh", "203.0.113.5", _inbound(), {"password": "p@ss/w:rd", "_user_id": 7})
+    assert links.links == ["ssh://7:p%40ss%2Fw%3Ard@203.0.113.5:2222#my%20ssh"]
     v6 = StandardLinks()
-    v6.add("r", "2001:db8::1", _inbound(), {"password": "pw123456"})
+    v6.add("r", "2001:db8::1", _inbound(), {"password": "pw123456", "_user_id": 7})
     assert "@[2001:db8::1]:2222#" in v6.links[0]
 
     sb = SingBoxConfiguration()

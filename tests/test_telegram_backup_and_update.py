@@ -1,7 +1,5 @@
-import zipfile
+import os
 from types import SimpleNamespace
-
-import pytest
 
 from app.operation import telegram_backup, web_update
 
@@ -55,22 +53,12 @@ async def test_backup_file_reaches_the_bot(monkeypatch):
     assert received.size == 4 and not received.path.exists()
 
 
-def test_update_upload_is_checked(tmp_path, monkeypatch):
+def test_update_request_expires_and_reports_dead_updater(tmp_path, monkeypatch):
     monkeypatch.setenv("PG_STATE_DIR", str(tmp_path))
-    directory = tmp_path / "update"
-    directory.mkdir()
-    upload = directory / "upload.zip"
-
-    upload.write_bytes(b"not a zip")
-    with pytest.raises(ValueError):
-        web_update.queue_update(upload)
-    with zipfile.ZipFile(upload, "w") as archive:
-        archive.writestr("x/main.py", "")
-    with pytest.raises(ValueError):
-        web_update.queue_update(upload)
-
-    with zipfile.ZipFile(upload, "w") as archive:
-        for name in ("main.py", "Dockerfile", "scripts/pasarguard.sh"):
-            archive.writestr(f"panel-main/{name}", "")
-    web_update.queue_update(upload)
-    assert web_update.get_status().status == "queued"
+    web_update.queue_latest()
+    status = web_update.get_status()
+    assert status.status == "queued" and not status.alive
+    (tmp_path / "update" / "alive").touch()
+    os.utime(tmp_path / "update" / "request-latest", (0, 0))
+    status = web_update.get_status()
+    assert status.status == "failed" and status.alive

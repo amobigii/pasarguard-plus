@@ -100,31 +100,11 @@ async def update_status(_: AdminDetails = Depends(require_owner)):
     return web_update.get_status()
 
 
-@router.post("/update", response_model=UpdateStatus, status_code=status.HTTP_202_ACCEPTED)
-async def upload_update(request: Request, admin: AdminDetails = Depends(require_owner)):
-    """Update the panel from the source zip sent as the raw request body."""
-    current = web_update.get_status()
-    if not current.upload_allowed:
-        raise HTTPException(status_code=409, detail="Run `pasarguard web-updates upload` on the server first")
-    if current.status in ("queued", "running"):
-        raise HTTPException(status_code=409, detail="An update is already running")
-    path = web_update.update_dir() / "upload.zip"
-    try:
-        await _receive(request, path)
-        web_update.queue_update(path)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    finally:
-        path.unlink(missing_ok=True)
-    logger.warning(f'Panel update uploaded by "{admin.username}"')
-    return web_update.get_status()
-
-
 @router.post("/update/latest", response_model=UpdateStatus, status_code=status.HTTP_202_ACCEPTED)
 async def update_to_latest(admin: AdminDetails = Depends(require_owner)):
     current = web_update.get_status()
     if not current.enabled:
-        raise HTTPException(status_code=409, detail="Run `pasarguard web-updates on` on the server first")
+        raise HTTPException(status_code=409, detail="Run `pasarguard update` on the server first")
     if current.status in ("queued", "running"):
         raise HTTPException(status_code=409, detail="An update is already running")
     web_update.queue_latest()

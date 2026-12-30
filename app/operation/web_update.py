@@ -1,23 +1,25 @@
 """Panel updates started from the dashboard.
 
-The panel cannot rebuild its own container, so it only drops the new source in its data directory.
-A systemd unit on the host (enabled with `pasarguard web-updates on`) does the update.
+The panel cannot rebuild its own container, so it only drops a request in its data directory.
+A timer on the host (see scripts/pasarguard.sh) installs the latest release.
 """
 
-import zipfile
+import time
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from app.operation.state_dir import state_dir
 
+QUEUE_TIMEOUT = 600
+ALIVE_TIMEOUT = 180
+
 
 class UpdateStatus(BaseModel):
     enabled: bool
-    upload_allowed: bool = False
+    alive: bool = True  # False: nothing on the host has looked for requests lately
     status: str = ""  # "", "queued", "running", "success" or "failed"
     log: str = ""
-
 
 def update_dir() -> Path:
     return state_dir() / "update"
@@ -32,32 +34,33 @@ def _read(path: Path, limit: int = 8000) -> str:
         return ""
 
 
+def _age(path: Path) -> float | None:
+    try:
+        return time.time() - path.stat().st_mtime
+    except OSError:
+        return None
+
+
 def get_status() -> UpdateStatus:
     directory = update_dir()
-    queued = (directory / "request").exists() or (directory / "request-latest").exists()
-    status = "queued" if queued else _read(directory / "status").strip()
+    request = directory / "request-latest"
+    status = _read(directory / "status").strip()
+    queued_for = _age(request)
+    if queued_for is not None:
+        if queued_for > QUEUE_TIMEOUT:
+            request.unlink(missing_ok=True)
+            (directory / "status").write_text("failed")
+            status = "failed"
+        else:
+            status = "queued"
+    beat = _age(directory / "alive")
     return UpdateStatus(
         enabled=(directory / "enabled").exists(),
-        upload_allowed=(directory / "allow-upload").exists(),
+        # no heartbeat while an update runs, the updater is busy
+        alive=status == "running" or (beat is not None and beat < ALIVE_TIMEOUT),
         status=status,
         log=_read(directory / "log"),
     )
-
-
-def queue_update(upload: Path) -> None:
-    """Check the uploaded archive and hand it to the host."""
-    try:
-        with zipfile.ZipFile(upload) as archive:
-            names = set(archive.namelist())
-    except zipfile.BadZipFile as exc:
-        raise ValueError("The file is not a zip archive") from exc
-    roots = {name[: -len("main.py")] for name in names if name.endswith("main.py") and name.count("/") <= 1}
-    if not any(root + "Dockerfile" in names and root + "scripts/pasarguard.sh" in names for root in roots):
-        raise ValueError("This is not a PasarGuard panel source")
-    directory = update_dir()
-    upload.chmod(0o600)
-    upload.replace(directory / "source.zip")
-    (directory / "request").touch()
 
 
 def queue_latest() -> None:

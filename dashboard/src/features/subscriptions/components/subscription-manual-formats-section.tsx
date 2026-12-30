@@ -171,6 +171,38 @@ export function SubscriptionManualFormatsSection({ form }: SubscriptionManualFor
             </FormItem>
           )}
         />
+
+        <FormField
+          control={form.control}
+          name="manual_sub_request.openvpn"
+          render={({ field }) => (
+            <FormItem className="glass-control flex flex-row items-center justify-between rounded-2xl p-4 transition-colors">
+              <FormLabel className="flex cursor-pointer items-center gap-2 text-xs font-medium sm:text-sm">
+                <GlobeLock className="h-4 w-4" />
+                OpenVPN
+              </FormLabel>
+              <FormControl>
+                <Switch checked={field.value} onCheckedChange={field.onChange} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="manual_sub_request.ipsec"
+          render={({ field }) => (
+            <FormItem className="glass-control flex flex-row items-center justify-between rounded-2xl p-4 transition-colors">
+              <FormLabel className="flex cursor-pointer items-center gap-2 text-xs font-medium sm:text-sm">
+                <GlobeLock className="h-4 w-4" />
+                IKEv2
+              </FormLabel>
+              <FormControl>
+                <Switch checked={field.value} onCheckedChange={field.onChange} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
       </div>
     </div>
   )

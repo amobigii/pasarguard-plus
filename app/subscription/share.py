@@ -32,7 +32,7 @@ from . import (
     WireGuardConfiguration,
     XrayConfiguration,
 )
-from .vpn_profiles import IKEv2Profiles, OpenVPNProfiles
+from .vpn_profiles import IKEv2Profiles, OpenVPNProfiles, VPNAccounts
 
 SERVER_IP = "127.0.0.1"
 SERVER_IPV6 = "[::1]"
@@ -534,6 +534,18 @@ async def process_inbounds_and_tags(
             )
 
     return conf.render()
+
+
+async def generate_vpn_accounts(user: UsersResponseWithInbounds) -> list[dict]:
+    """Uncached and in host order, so an item keeps its index between the list and the download."""
+    sub_settings = await subscription_settings()
+    return await process_inbounds_and_tags(
+        user,
+        setup_format_variables(user, sub_settings.custom_variables),
+        VPNAccounts(),
+        await subscription_client_templates(),
+        custom_variables=get_effective_custom_variables(user, sub_settings.custom_variables),
+    )
 
 
 def encode_title(text: str) -> str:

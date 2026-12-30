@@ -328,9 +328,12 @@ class StandardLinks(BaseSubscription):
         return f"tg://proxy?server={host}&port={inbound.port}&secret={inbound.mtproto_secret}"
 
     def _build_ssh(self, remark: str, address: str, inbound: SubscriptionInboundData, settings: dict) -> str:
-        """Build an ssh:// link. The server identifies the user by password, so the username is a placeholder."""
+        """Build an ssh:// link. The login name is the numeric panel user id, as for the other VPN cores."""
+        user_id = settings.get("_user_id")
+        if user_id is None:
+            return ""
         password = urlparse.quote(settings["password"], safe="")
-        return f"ssh://user:{password}@{self._endpoint_host(address)}:{inbound.port}#{urlparse.quote(remark)}"
+        return f"ssh://{user_id}:{password}@{self._endpoint_host(address)}:{inbound.port}#{urlparse.quote(remark)}"
 
     def _build_ocserv(self, remark: str, address: str, inbound: SubscriptionInboundData, settings: dict) -> str:
         """Cisco AnyConnect URI. The login name on the node is the numeric panel user id."""

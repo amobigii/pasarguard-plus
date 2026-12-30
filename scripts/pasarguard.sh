@@ -393,7 +393,7 @@ cmd_install() {
   fi
   wait_panel || die "Installation finished with errors"
   info "PasarGuard is installed. Manage it with: ${B}pasarguard${N}"
-  enable_update_watcher || warn "Updates from the panel are not available (systemd is missing)"
+  enable_update_watcher || warn "Updates from the panel are not available (no systemd and no cron)"
   if [ -z "$(env_get UVICORN_SSL_CERTFILE)" ]; then
     echo "No SSL: first run on your computer:  ssh -L $port:127.0.0.1:$port root@$(public_ip)"
   fi
@@ -404,6 +404,9 @@ cmd_install() {
 cmd_update() {
   need_root; need_install
   local source=${1:-$REPO_URL}
+  # an update by hand answers whatever the panel was still waiting for
+  rm -f "$DATA_DIR/update/request" "$DATA_DIR/update/request-latest"
+  [ "${PG_APPLYING:-0}" = 1 ] || rm -f "$DATA_DIR/update/status"
   fetch_source "$source" || die "Could not get the source"
   cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
   docker tag "$IMAGE" "$IMAGE-previous" 2>/dev/null
@@ -427,7 +430,7 @@ cmd_uninstall() {
   confirm "Remove PasarGuard?" || return 0
   dc down
   docker image rm "$IMAGE" "$IMAGE-previous" >/dev/null 2>&1
-  [ -f "$UNIT_DIR/pasarguard-update.path" ] && cmd_web_updates off
+  disable_update_watcher
   rm -f "$CRON_FILE" "$BIN"
   if confirm "Also DELETE the database, certificates and backups in $DATA_DIR?"; then rm -rf "$DATA_DIR"; fi
   rm -rf "$APP_DIR"
@@ -509,78 +512,76 @@ cmd_auto_backup() {
 }
 
 # ---------------------------------------------------------------- update from the panel
-# The watcher runs on the host. It only ever installs the latest release, unless uploading a source
-# was also allowed: that flag lives in $APP_DIR, which the panel container cannot write to.
+# Always on. A timer on the host (cron without systemd) looks for a request every 20 seconds and
+# only ever installs the latest release: the request file carries nothing the host would run.
 enable_update_watcher() {
-  command -v systemctl >/dev/null || return 1
-  local dir=$DATA_DIR/update
+  local dir=$DATA_DIR/update cron=${PG_UPDATE_CRON:-/etc/cron.d/pasarguard-update}
   mkdir -p "$dir"
-  cat >"$UNIT_DIR/pasarguard-update.path" <<UNIT
-[Unit]
-Description=Watch for a PasarGuard update requested in the panel
-
-[Path]
-PathExists=$dir/request-latest
-PathExists=$dir/request
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-  cat >"$UNIT_DIR/pasarguard-update.service" <<UNIT
+  touch "$dir/enabled" "$dir/alive"
+  rm -f "$dir/allow-upload" "$APP_DIR/allow-upload" "$dir/source.zip"
+  if command -v systemctl >/dev/null; then
+    # the path unit of older versions is replaced by the timer
+    systemctl disable --now pasarguard-update.path >/dev/null 2>&1
+    rm -f "$UNIT_DIR/pasarguard-update.path"
+    cat >"$UNIT_DIR/pasarguard-update.service" <<UNIT
 [Unit]
 Description=Update PasarGuard
 
 [Service]
 Type=oneshot
+LogLevelMax=notice
 Environment=HOME=/root PG_APP_DIR=$APP_DIR PG_DATA_DIR=$DATA_DIR
 ExecStart=$BIN apply-update
 UNIT
-  systemctl daemon-reload && systemctl enable pasarguard-update.path >/dev/null 2>&1 || return 1
-  # restart, not just start: a watcher left running by an older version keeps its old settings
-  systemctl restart pasarguard-update.path >/dev/null 2>&1 || return 1
-  touch "$dir/enabled"
+    cat >"$UNIT_DIR/pasarguard-update.timer" <<UNIT
+[Unit]
+Description=Check for a PasarGuard update requested in the panel
+
+[Timer]
+OnActiveSec=10
+OnBootSec=30
+OnUnitInactiveSec=20
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
+UNIT
+    if systemctl daemon-reload && systemctl enable pasarguard-update.timer >/dev/null 2>&1 &&
+      systemctl restart pasarguard-update.timer >/dev/null 2>&1; then
+      rm -f "$cron"
+      return 0
+    fi
+  fi
+  [ -d "$(dirname "$cron")" ] || return 1
+  printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root HOME=/root PG_APP_DIR=%s PG_DATA_DIR=%s %s apply-update >/dev/null 2>&1\n' \
+    "$APP_DIR" "$DATA_DIR" "$BIN" >"$cron"
 }
 
-cmd_web_updates() {
-  need_root; need_install
-  local choice=${1:-} dir=$DATA_DIR/update
-  [ -n "$choice" ] || ask choice "Updates from the panel: on, upload or off" on
-  case $choice in
-    on)
-      enable_update_watcher || { err "systemd is required"; return 1; }
-      rm -f "$APP_DIR/allow-upload" "$dir/allow-upload"
-      info "The panel can now install the latest release" ;;
-    upload)
-      enable_update_watcher || { err "systemd is required"; return 1; }
-      warn "The panel owner will be able to run code on this server as root by uploading a panel source."
-      touch "$APP_DIR/allow-upload" "$dir/allow-upload"; info "Uploading a source is allowed" ;;
-    off)
-      systemctl disable --now pasarguard-update.path 2>/dev/null
-      rm -f "$UNIT_DIR/pasarguard-update.path" "$UNIT_DIR/pasarguard-update.service" \
-        "$APP_DIR/allow-upload" "$dir/allow-upload" "$dir/enabled" "$dir/request" "$dir/request-latest"
-      systemctl daemon-reload 2>/dev/null; info "Disabled" ;;
-    *) err "Use on, upload or off"; return 1 ;;
-  esac
+disable_update_watcher() {
+  systemctl disable --now pasarguard-update.timer pasarguard-update.path >/dev/null 2>&1
+  rm -f "$UNIT_DIR"/pasarguard-update.{timer,path,service} "${PG_UPDATE_CRON:-/etc/cron.d/pasarguard-update}"
+  systemctl daemon-reload >/dev/null 2>&1
 }
 
 cmd_apply_update() {
   need_root; need_install
-  local dir=$DATA_DIR/update source=''
-  [ -f "$dir/enabled" ] || { rm -f "$dir/request" "$dir/request-latest"; return 0; }
-  if [ -f "$dir/request-latest" ]; then
-    source=$REPO_URL
-  elif [ -f "$dir/request" ] && [ -f "$APP_DIR/allow-upload" ]; then
-    source=$dir/source.zip
+  local dir=$DATA_DIR/update
+  mkdir -p "$dir"
+  touch "$dir/alive"
+  exec 9>"$APP_DIR/update.lock"
+  flock -n 9 || return 0
+  if [ ! -f "$dir/request-latest" ]; then
+    # nobody holds the lock, so a "running" left here was interrupted (reboot, killed)
+    [ "$(cat "$dir/status" 2>/dev/null)" != running ] || echo failed >"$dir/status"
+    return 0
   fi
-  rm -f "$dir/request" "$dir/request-latest"
-  [ -n "$source" ] || return 0
+  rm -f "$dir/request-latest"
   echo running >"$dir/status"
-  if (PG_NONINTERACTIVE=1 cmd_update "$source") >"$dir/log" 2>&1; then
+  if (PG_APPLYING=1 PG_NONINTERACTIVE=1 cmd_update "$REPO_URL") >"$dir/log" 2>&1; then
     echo success >"$dir/status"
   else
     echo failed >"$dir/status"
   fi
-  rm -f "$dir/source.zip"
 }
 
 # ---------------------------------------------------------------- server tools
@@ -639,7 +640,6 @@ pasarguard start|stop|restart|status|logs|enable|disable
 pasarguard settings|port|path|edit|ssl
 pasarguard backup|restore [file]|autobackup
 pasarguard firewall|bbr
-pasarguard web-updates on|upload|off   updates from the panel
 <src> = folder, .zip, .tar.gz or git URL of the panel source
 TXT
 }
@@ -668,7 +668,6 @@ run() {
     autobackup) cmd_auto_backup ;;
     firewall) cmd_firewall ;;
     bbr) cmd_bbr ;;
-    web-updates) cmd_web_updates "$@" ;;
     apply-update) cmd_apply_update ;;
     refresh-watcher) need_root; need_install; enable_update_watcher ;;
     help | -h | --help) usage ;;
@@ -679,11 +678,11 @@ run() {
 menu() {
   local choice
   local actions=(install update uninstall token settings port path ssl edit start stop restart status logs
-    enable disable backup restore autobackup firewall bbr web-updates)
+    enable disable backup restore autobackup firewall bbr)
   local labels=("Install" "Update" "Uninstall" "Generate one-time owner token" "View settings" "Change port"
     "Change dashboard path" "SSL certificate" "Edit configuration" "Start" "Stop" "Restart" "Status" "Logs"
     "Enable autostart" "Disable autostart" "Backup now" "Restore backup" "Daily automatic backup"
-    "Firewall" "Network tuning (BBR)" "Updates from the panel")
+    "Firewall" "Network tuning (BBR)")
   while true; do
     echo; echo "${B}──── PasarGuard ────${N}"
     local i

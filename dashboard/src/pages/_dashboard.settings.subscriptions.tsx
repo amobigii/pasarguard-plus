@@ -59,6 +59,8 @@ export default function SubscriptionSettings() {
         sing_box: true,
         clash: true,
         clash_meta: true,
+        openvpn: true,
+        ipsec: true,
         outline: true,
       },
     },
@@ -150,6 +152,8 @@ export default function SubscriptionSettings() {
           sing_box: subscriptionData.manual_sub_request?.sing_box ?? true,
           clash: subscriptionData.manual_sub_request?.clash ?? true,
           clash_meta: subscriptionData.manual_sub_request?.clash_meta ?? true,
+          openvpn: subscriptionData.manual_sub_request?.openvpn ?? true,
+          ipsec: subscriptionData.manual_sub_request?.ipsec ?? true,
           outline: subscriptionData.manual_sub_request?.outline ?? true,
         },
       })
@@ -311,6 +315,8 @@ export default function SubscriptionSettings() {
           sing_box: subscriptionData.manual_sub_request?.sing_box ?? true,
           clash: subscriptionData.manual_sub_request?.clash ?? true,
           clash_meta: subscriptionData.manual_sub_request?.clash_meta ?? true,
+          openvpn: subscriptionData.manual_sub_request?.openvpn ?? true,
+          ipsec: subscriptionData.manual_sub_request?.ipsec ?? true,
           outline: subscriptionData.manual_sub_request?.outline ?? true,
         },
       })

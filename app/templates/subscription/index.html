@@ -760,5 +760,60 @@
                 window.open(url, '_blank');
             }
         </script>
-    </body>
+    <section id="vpn-accounts" hidden style="max-width:42rem;margin:1rem auto;padding:0 1rem;font-family:system-ui,sans-serif"></section>
+<script>
+{% raw %}
+(function () {
+  var box = document.getElementById('vpn-accounts')
+  var base = location.pathname.replace(/\/+$/, '')
+  var fa = (navigator.language || '').indexOf('fa') === 0
+  var text = fa
+    ? { title: 'اکانت‌های VPN', host: 'سرور', port: 'پورت', user: 'نام کاربری', pass: 'رمز', copy: 'کپی', done: 'کپی شد', file: 'دانلود فایل' }
+    : { title: 'VPN accounts', host: 'Server', port: 'Port', user: 'Username', pass: 'Password', copy: 'Copy', done: 'Copied', file: 'Download file' }
+  var names = { openvpn: 'OpenVPN', ipsec: 'IKEv2', ocserv: 'AnyConnect', ssh: 'SSH' }
+  function el(tag, content, style) {
+    var node = document.createElement(tag)
+    if (content !== undefined) node.textContent = content
+    if (style) node.style.cssText = style
+    return node
+  }
+  fetch(base + '/files', { headers: { Accept: 'application/json' } })
+    .then(function (r) { return r.ok ? r.json() : [] })
+    .then(function (items) {
+      if (!items.length) return
+      box.dir = fa ? 'rtl' : 'ltr'
+      box.appendChild(el('h2', text.title))
+      items.forEach(function (item) {
+        var card = el('div', undefined, 'border:1px solid #8886;border-radius:12px;padding:12px;margin-bottom:12px')
+        card.appendChild(el('strong', names[item.protocol] + ' · ' + item.remark))
+        ;[['host', item.host], ['port', item.port], ['user', item.username], ['pass', item.password]].forEach(function (pair) {
+          var row = el('div', undefined, 'display:flex;gap:8px;align-items:center;margin-top:8px')
+          var value = el('code', String(pair[1]), 'flex:1;overflow-wrap:anywhere')
+          value.dir = 'ltr'
+          var button = el('button', text.copy, 'padding:6px 12px')
+          button.type = 'button'
+          button.onclick = function () {
+            navigator.clipboard.writeText(String(pair[1])).then(function () {
+              button.textContent = text.done
+              setTimeout(function () { button.textContent = text.copy }, 1500)
+            })
+          }
+          row.appendChild(el('span', text[pair[0]], 'min-width:5.5rem'))
+          row.appendChild(value)
+          row.appendChild(button)
+          card.appendChild(row)
+        })
+        if (item.file) {
+          var link = el('a', text.file, 'display:inline-block;margin-top:10px')
+          link.href = base + '/' + item.file
+          card.appendChild(link)
+        }
+        box.appendChild(card)
+      })
+    })
+    .catch(function () {})
+})()
+{% endraw %}
+</script>
+</body>
 </html>

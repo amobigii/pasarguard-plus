@@ -2339,6 +2339,8 @@ export interface SubFormatEnable {
   sing_box?: boolean;
   clash?: boolean;
   clash_meta?: boolean;
+  openvpn?: boolean;
+  ipsec?: boolean;
   outline?: boolean;
 }
 

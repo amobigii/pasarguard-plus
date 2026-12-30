@@ -28,6 +28,7 @@ from app.subscription.share import (
     apply_custom_format_variables,
     encode_title,
     generate_subscription,
+    generate_vpn_accounts,
     get_effective_custom_variables,
     inject_body_placement,
     setup_format_variables,
@@ -670,6 +671,59 @@ class SubscriptionOperation(BaseOperation):
 
         # Create response headers
         return Response(content=conf, media_type=media_type, headers=response_headers)
+
+    async def _vpn_accounts(self, db: AsyncSession, token: str, headers: dict) -> list[dict]:
+        sub_settings: SubSettings = await subscription_settings()
+        db_user = await self.get_validated_sub(db, token=token, load_admin_role=True, **self._SUB_CONFIG_LOAD)
+        user = await self.validated_user(db_user)
+        # These are credentials, so the same rules as a manual config download apply.
+        if not sub_settings.allow_browser_config:
+            await self.raise_error(message="Client not supported", code=406)
+        await self.validate_and_register_hwid(
+            db,
+            db_user.id,
+            db_user.hwid_limit,
+            db_user.admin.role.hwid if db_user.admin and db_user.admin.role else None,
+            headers.get("x_hwid"),
+            headers.get("x_device_os"),
+            headers.get("x_ver_os"),
+            headers.get("x_device_model"),
+            is_manual_sub=True,
+        )
+        accounts = await generate_vpn_accounts(user)
+        enabled = sub_settings.manual_sub_request
+        for item in accounts:
+            if not getattr(enabled, item["protocol"], True):
+                item.pop("content", None)
+        return accounts
+
+    async def user_subscription_files(self, db: AsyncSession, token: str, headers: dict) -> list[dict]:
+        accounts = await self._vpn_accounts(db, token, headers)
+        result = []
+        for index, item in enumerate(accounts):
+            public = {key: value for key, value in item.items() if key not in ("content", "extension")}
+            public["file"] = f"files/{index}" if "content" in item else None
+            result.append(public)
+        return result
+
+    async def user_subscription_file(self, db: AsyncSession, token: str, index: int, headers: dict) -> Response:
+        accounts = await self._vpn_accounts(db, token, headers)
+        if not 0 <= index < len(accounts) or "content" not in accounts[index]:
+            await self.raise_error(message="File not found", code=404)
+        item = accounts[index]
+        # Plain ASCII name: phones hand the file to the VPN app by its extension.
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", item["remark"]).strip("-.") or f"{item['protocol']}-{index + 1}"
+        media_type = (
+            "application/x-openvpn-profile" if item["protocol"] == "openvpn" else "application/x-apple-aspen-config"
+        )
+        return Response(
+            content=item["content"],
+            media_type=media_type,
+            headers={
+                "content-disposition": f'attachment; filename="{stem[:60]}{item["extension"]}"',
+                "cache-control": "no-store",
+            },
+        )
 
     def _build_subscription_body_payload(
         self,

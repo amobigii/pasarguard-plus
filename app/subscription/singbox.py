@@ -335,13 +335,13 @@ class SingBoxConfiguration(BaseSubscription):
         return self._normalize_and_remove_none_values(config)
 
     def _build_ssh(self, remark: str, address: str, inbound: SubscriptionInboundData, settings: dict) -> dict:
-        """Build SSH outbound (the server identifies the user by password; the username is a placeholder)."""
+        """Build SSH outbound. The login name is the numeric panel user id."""
         return {
             "type": "ssh",
             "tag": remark,
             "server": address,
             "server_port": self._select_port(inbound.port),
-            "user": "user",
+            "user": str(settings.get("_user_id", "user")),
             "password": settings["password"],
         }
 

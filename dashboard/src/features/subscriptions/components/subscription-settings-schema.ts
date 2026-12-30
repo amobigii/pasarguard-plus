@@ -128,6 +128,8 @@ export const subscriptionSchema = z.object({
       sing_box: z.boolean().optional(),
       clash: z.boolean().optional(),
       clash_meta: z.boolean().optional(),
+      openvpn: z.boolean().optional(),
+      ipsec: z.boolean().optional(),
       outline: z.boolean().optional(),
     })
     .optional(),

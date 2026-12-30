@@ -226,6 +226,8 @@ class SubFormatEnable(BaseModel):
     clash: bool = Field(default=True)
     clash_meta: bool = Field(default=True)
     outline: bool = Field(default=True)
+    openvpn: bool = Field(default=True)
+    ipsec: bool = Field(default=True)
 
 
 class Platform(StrEnum):

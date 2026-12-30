@@ -14,6 +14,7 @@ import { errorMessage } from './error-message'
 
 interface UpdateStatus {
   enabled: boolean
+  alive?: boolean
   status: '' | 'queued' | 'running' | 'success' | 'failed'
 }
 
@@ -79,7 +80,7 @@ export function PanelUpdateBanner() {
                 {t('panelUpdate.available')} <span dir="ltr">v{latestVersion}</span>
               </p>
               <p className="text-muted-foreground text-xs">
-                {stuck ? t('panelUpdate.stuck') : busy ? t('panelUpdate.status.running') : data && !data.enabled ? t('panelUpdate.disabled') : confirming ? t('panelUpdate.confirm') : t('panelUpdate.hint')}
+                {stuck || data?.alive === false ? t('panelUpdate.stuck') : busy ? t('panelUpdate.status.running') : data && !data.enabled ? t('panelUpdate.disabled') : confirming ? t('panelUpdate.confirm') : t('panelUpdate.hint')}
               </p>
             </div>
           </div>
@@ -91,7 +92,7 @@ export function PanelUpdateBanner() {
                 </a>
               </Button>
             )}
-            {data?.enabled && !busy && (
+            {data?.enabled && data.alive !== false && !busy && (
               <Button type="button" size="sm" onClick={confirming ? update : () => setConfirming(true)}>
                 {t(confirming ? 'panelUpdate.yes' : 'panelUpdate.start')}
               </Button>
