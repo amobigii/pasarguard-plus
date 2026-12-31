@@ -154,8 +154,19 @@ def build_script(container: str, port: int | None, image: str, archive: str | No
     directory = f"/var/lib/pg-nodes/{container}"
     quoted_image = shlex.quote(image)
     prepare = prepare_image_script(container, image, archive)
+    # a failed install must not leave the private key behind or keep its port reserved
+    leftovers = f"/tmp/{container}.cert /tmp/{container}.key /tmp/{container}.env /tmp/{container}.tar.gz"
     return f"""set -eu
 exec 2>&1
+failed() {{
+  code=$?
+  rm -f {leftovers} /tmp/{container}.image
+  if [ "$code" != 0 ]; then
+    docker rm -f {container} >/dev/null 2>&1 || true
+    rm -rf {directory}
+  fi
+}}
+trap failed EXIT
 if ! command -v docker >/dev/null 2>&1; then
   echo "Installing Docker"
   command -v curl >/dev/null 2>&1 || (apt-get update && apt-get install -y curl)

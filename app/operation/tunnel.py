@@ -109,9 +109,13 @@ systemctl is-active --quiet smartgre@{tunnel.name}
 {inner}"""
 
 
-def remove_script(name: str) -> str:
-    return tunnel_crypto.remove_script(name) + (
-        f"if [ -f /etc/smartgre/tunnels/{name}.conf ]; then sgre --yes remove {name}; fi"
+def remove_script(name: str, number: int) -> str:
+    """Remove this tunnel only: one of the same name with another number was made by hand and stays."""
+    conf = f"/etc/smartgre/tunnels/{name}.conf"
+    return (
+        f"""if [ -f {conf} ] && ! grep -qs '^TUN_ADDR="10.99.{number}.' {conf}; then exit 0; fi\n"""
+        + tunnel_crypto.remove_script(name)
+        + f"if [ -f {conf} ]; then sgre --yes remove {name}; fi"
     )
 
 
@@ -123,9 +127,9 @@ async def _apply(server: ManagedServer, script_for_archive) -> None:
         await remote.run(script_for_archive(archive))
 
 
-async def _remove_from(server: ManagedServer, name: str) -> None:
+async def _remove_from(server: ManagedServer, tunnel: Tunnel) -> None:
     async with connect(server) as remote:
-        await remote.run(remove_script(name))
+        await remote.run(remove_script(tunnel.name, tunnel.number))
 
 
 async def _servers(db, tunnel: Tunnel) -> tuple[ManagedServer, ManagedServer]:
@@ -216,7 +220,7 @@ async def deploy(tunnel: Tunnel, gateway: ManagedServer, exit_: ManagedServer) -
     except Exception:
         for server in (gateway, exit_):
             try:
-                await _remove_from(server, tunnel.name)
+                await _remove_from(server, tunnel)
             except Exception:  # the first error is the one to report
                 pass
         raise
@@ -241,7 +245,7 @@ async def remove_tunnel(db, tunnel_id: int, force: bool = False) -> None:
     tunnel = await get_tunnel(db, tunnel_id)
     for server in await _servers(db, tunnel):
         try:
-            await _remove_from(server, tunnel.name)
+            await _remove_from(server, tunnel)
         except Exception:
             if not force:
                 raise
