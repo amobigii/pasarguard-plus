@@ -3449,17 +3449,16 @@
       items.forEach(function (item) {
         var card = el('div', undefined, 'border:1px solid #8886;border-radius:12px;padding:12px;margin-bottom:12px')
         card.appendChild(el('strong', names[item.protocol] + ' · ' + item.remark))
-        ;[['host', item.host], ['port', item.port], ['user', item.username], ['pass', item.password]].forEach(function (pair) {
+        ;[['host', item.host], ['port', item.protocol === 'ipsec' ? null : item.port], ['user', item.username], ['pass', item.password]].filter(function (p) { return p[1] !== null }).forEach(function (pair) {
           var row = el('div', undefined, 'display:flex;gap:8px;align-items:center;margin-top:8px')
           var value = el('code', String(pair[1]), 'flex:1;overflow-wrap:anywhere')
           value.dir = 'ltr'
-          var button = el('button', text.copy, 'padding:6px 12px')
+          var button = el('button', text.copy, 'padding:6px 12px;border:1px solid #8886;border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer')
           button.type = 'button'
           button.onclick = function () {
-            navigator.clipboard.writeText(String(pair[1])).then(function () {
-              button.textContent = text.done
-              setTimeout(function () { button.textContent = text.copy }, 1500)
-            })
+            copyValue(String(pair[1]))
+            button.textContent = text.done
+            setTimeout(function () { button.textContent = text.copy }, 1500)
           }
           row.appendChild(el('span', text[pair[0]], 'min-width:5.5rem'))
           row.appendChild(value)
@@ -3467,12 +3466,23 @@
           card.appendChild(row)
         })
         if (item.file) {
-          var link = el('a', text.file, 'display:inline-block;margin-top:10px')
+          var link = el('a', text.file, 'display:block;margin-top:12px;padding:10px;text-align:center;border:1px solid #8886;border-radius:10px;color:inherit;text-decoration:none')
           link.href = base + '/' + item.file
           card.appendChild(link)
         }
         box.appendChild(card)
       })
+  }
+  // navigator.clipboard only exists on https, and the panel may be served over plain http
+  function copyValue(value) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(value)
+    var area = document.createElement('textarea')
+    area.value = value
+    area.style.cssText = 'position:fixed;opacity:0'
+    document.body.appendChild(area)
+    area.select()
+    document.execCommand('copy')
+    area.remove()
   }
   function el(tag, content, style) {
     var node = document.createElement(tag)

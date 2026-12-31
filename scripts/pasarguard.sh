@@ -49,7 +49,7 @@ step() {
   ("$@") >"$out" 2>&1 </dev/null &
   pid=$!
   if [ -t 1 ]; then
-    trap 'kill "$pid" 2>/dev/null; printf "\e[?25h\n"; exit 130' INT TERM
+    trap 'pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; printf "\e[?25h\n"; exit 130' INT TERM
     printf '\e[?25l'
     while kill -0 "$pid" 2>/dev/null; do
       printf '\r\e[K %s%s%s %s%s %s%ss%s' "$B" "${frames[i++ % 10]}" "$N" "$count" "$label" "$D" $((SECONDS - start)) "$N"
@@ -309,7 +309,7 @@ Which database?
 
 wait_panel() {
   local port; port=$(env_get UVICORN_PORT)
-  info "Waiting for the panel"
+  echo " ${D}… waiting for the panel${N}"
   for _ in $(seq "${PG_WAIT:-240}"); do
     port_busy "$port" && return 0
     sleep 1
@@ -484,6 +484,11 @@ start_new() { dc up -d && wait_panel; }
 cmd_update() {
   need_root; need_install
   local source=${1:-$REPO_URL}
+  # never two at once: apply-update already holds this lock when it calls us
+  if [ "${PG_APPLYING:-0}" != 1 ]; then
+    exec 9>"$APP_DIR/update.lock"
+    flock -n 9 || die "Another update is running"
+  fi
   # an update by hand answers whatever the panel was still waiting for
   rm -f "$DATA_DIR/update/request" "$DATA_DIR/update/request-latest"
   [ "${PG_APPLYING:-0}" = 1 ] || rm -f "$DATA_DIR/update/status"
@@ -668,6 +673,7 @@ original_kind() { # unpacked dir
   local url; url=$(original_env "$1/.env" SQLALCHEMY_DATABASE_URL)
   case $url in
     sqlite*) echo sqlite ;;
+    '') [ -f "$1/db.sqlite3" ] && echo sqlite ;; # the original defaults to SQLite
     postgres*) if grep -q 'timescale' "$1/docker-compose.yml" 2>/dev/null; then echo timescaledb; else echo postgresql; fi ;;
     mysql* | mariadb*) if grep -Eq 'image:[[:space:]]*"?mysql' "$1/docker-compose.yml" 2>/dev/null; then echo mysql; else echo mariadb; fi ;;
     *) return 1 ;;
@@ -679,7 +685,8 @@ load_original() { # kind dir work
   local kind=$1 dir=$2 pass name port client image db sql owner i
   pass=$(random_string 24); name=$CONTAINER-import
   if [ "$kind" = sqlite ]; then
-    db=$(find "$dir" -maxdepth 2 \( -name '*.sqlite3' -o -name '*.sqlite' -o -name '*.db' \) | head -1)
+    db=$(original_env "$dir/.env" SQLALCHEMY_DATABASE_URL); db=$dir/${db##*/}
+    [ -f "$db" ] || db=$(find "$dir" -maxdepth 1 \( -name '*.sqlite3' -o -name '*.sqlite' -o -name '*.db' \) | head -1)
     [ -n "$db" ] || { err "No SQLite database in the backup"; return 1; }
     cp "$db" "$3/db.sqlite3" && echo "sqlite+aiosqlite:////work/db.sqlite3"
     return
