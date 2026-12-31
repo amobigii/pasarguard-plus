@@ -481,14 +481,17 @@ cmd_install() {
 
 start_new() { dc up -d && wait_panel; }
 
+# updates and database moves must never overlap (an update can start from the web at any moment)
+lock_panel() {
+  exec 9>"$APP_DIR/update.lock"
+  flock -n 9 || die "Another update or database change is running"
+}
+
 cmd_update() {
   need_root; need_install
   local source=${1:-$REPO_URL}
-  # never two at once: apply-update already holds this lock when it calls us
-  if [ "${PG_APPLYING:-0}" != 1 ]; then
-    exec 9>"$APP_DIR/update.lock"
-    flock -n 9 || die "Another update is running"
-  fi
+  # apply-update already holds this lock when it calls us
+  [ "${PG_APPLYING:-0}" = 1 ] || lock_panel
   # an update by hand answers whatever the panel was still waiting for
   rm -f "$DATA_DIR/update/request" "$DATA_DIR/update/request-latest"
   [ "${PG_APPLYING:-0}" = 1 ] || rm -f "$DATA_DIR/update/status"
@@ -618,6 +621,7 @@ restore_into_panel() { # file.pgbak
 
 cmd_change_db() {
   need_root; need_install
+  lock_panel
   local old stamp backup port='' pass=''
   old=$(db_kind)
   echo "Current database: $old"
@@ -760,6 +764,7 @@ import_original() { # file work
 
 cmd_import_original() {
   need_root; need_install
+  lock_panel
   local file=${1:-} work result=0
   [ -n "$file" ] || ask file "Backup file of the original PasarGuard (.zip, full path)" ""
   [ -f "$file" ] || { err "File not found"; return 1; }

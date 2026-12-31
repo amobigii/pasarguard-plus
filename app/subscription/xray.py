@@ -17,6 +17,7 @@ from app.models.subscription import (
     XDriveTransportConfig,
     XHTTPTransportConfig,
 )
+from app.utils.xray_compat import modernize_config
 
 from . import BaseSubscription
 from .base import dumps_compact
@@ -78,7 +79,7 @@ class XrayConfiguration(BaseSubscription):
         self.config.append(json_template)
 
     def render(self):
-        return dumps_compact(self.config)
+        return dumps_compact([modernize_config(config) for config in self.config])
 
     def add(
         self,

@@ -18,6 +18,7 @@ from app.utils.crypto import (
     validate_mldsa65_verify,
     validate_wireguard_key,
 )
+from app.utils.xray_compat import modernize_config
 
 
 def _protocols_from_inbounds_by_tag(inbounds_by_tag: dict[str, dict]) -> frozenset[ProxyProtocol]:
@@ -75,7 +76,8 @@ class XRayConfig(dict):
         if isinstance(config, dict):
             config = deepcopy(config)
 
-        super().__init__(config)
+        # stored configs may predate the current core; what reaches the nodes must not
+        super().__init__(modernize_config(config))
 
         if exclude_inbound_tags is None:
             exclude_inbound_tags = set()
