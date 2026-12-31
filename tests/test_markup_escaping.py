@@ -31,35 +31,16 @@ def _render_subscription_page(**context) -> str:
     )
 
 
-def test_subscription_page_escapes_links():
-    html = _render_subscription_page(links=["vless://id@host:443#a', alert(1), '\"><img src=x onerror=1>"])
+def test_subscription_page_keeps_server_values_inert():
+    """The page loads links, announce and apps itself; only the brand is written into it."""
+    html = _render_subscription_page(
+        links=["vless://id@host:443#<img src=x onerror=1>"],
+        brand={"name": "</script><script>alert(1)</script>", "subtitle": "", "logoUrl": ""},
+    )
 
     assert "<img src=x" not in html
-    assert "copyLink('" not in html
-    assert 'data-link="vless://id@host:443#a&#39;, alert(1), &#39;&#34;&gt;&lt;img src=x onerror=1&gt;"' in html
-    assert 'onclick="copyLink(this.dataset.link, this)"' in html
-
-
-def test_subscription_page_escapes_announce_but_keeps_line_breaks():
-    html = _render_subscription_page(announce="first line\n<script>alert(1)</script>")
-
-    assert "first line<br>&lt;script&gt;alert(1)&lt;/script&gt;" in html
-
-
-def test_subscription_page_escapes_app_import_url():
-    app = SimpleNamespace(
-        icon_url="",
-        name="App",
-        recommended=False,
-        platform=None,
-        description={"en": ""},
-        download_links=[],
-        import_url="app://import/');alert(1);//",
-    )
-    html = _render_subscription_page(apps=[app])
-
-    assert "importConfig('" not in html
-    assert 'data-url="app://import/&#39;);alert(1);//" onclick="importConfig(this.dataset.url)"' in html
+    assert "<script>alert(1)" not in html
+    assert "\\u003c/script\\u003e" in html
 
 
 @pytest.mark.parametrize("value", ["a'b", 'a"b', "a<b", "a>b", "a`b", "a\\b", "a b", "a\tb", "a\nb", "a\x00b"])

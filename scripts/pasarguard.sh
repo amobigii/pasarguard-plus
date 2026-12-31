@@ -516,6 +516,185 @@ cmd_auto_backup() {
   info "A backup is made every day at $hour:00 (the last 7 are kept)"
 }
 
+# ---------------------------------------------------------------- change database / original panel
+db_kind() {
+  local url; url=$(env_get SQLALCHEMY_DATABASE_URL)
+  case $url in
+    sqlite*) echo sqlite ;;
+    postgres*) if grep -q 'timescale/' "$COMPOSE_FILE"; then echo timescaledb; else echo postgresql; fi ;;
+    *) if grep -q 'image: mysql' "$COMPOSE_FILE"; then echo mysql; else echo mariadb; fi ;;
+  esac
+}
+
+restore_into_panel() { # file.pgbak
+  mkdir -p "$DATA_DIR/backups" && cp "$1" "$DATA_DIR/backups/.restore.pgbak" || return 1
+  local result=0
+  panel_cli restore /var/lib/pasarguard/backups/.restore.pgbak || result=1
+  rm -f "$DATA_DIR/backups/.restore.pgbak"
+  return "$result"
+}
+
+cmd_change_db() {
+  need_root; need_install
+  local old stamp backup port='' pass=''
+  old=$(db_kind)
+  echo "Current database: $old"
+  choose_database || return 1
+  [ "$DB_KIND" != "$old" ] || { info "Nothing to change"; return 0; }
+  confirm "Move all data to $DB_KIND? The panel stops for a few minutes." || return 0
+  stamp=$(date -u +%Y%m%d-%H%M%S)
+  backup=$DATA_DIR/backups/before-$DB_KIND-$stamp.pgbak
+  panel_cli backup "/var/lib/pasarguard/backups/${backup##*/}" || { err "Backup failed, nothing changed"; return 1; }
+  cp -p "$ENV_FILE" "$ENV_FILE.before" && cp -p "$COMPOSE_FILE" "$COMPOSE_FILE.before" || return 1
+  dc down
+  # data left from an earlier use of this database must not be mixed in
+  if [ "$DB_KIND" = sqlite ]; then
+    [ ! -f "$DATA_DIR/db.sqlite3" ] || mv "$DATA_DIR/db.sqlite3" "$DATA_DIR/db.sqlite3.old-$stamp"
+  else
+    [ ! -d "$DATA_DIR/$DB_KIND" ] || mv "$DATA_DIR/$DB_KIND" "$DATA_DIR/$DB_KIND.old-$stamp"
+    if [[ $DB_KIND == my* || $DB_KIND == maria* ]]; then port=3306; else port=5432; fi
+    while port_busy "$port"; do port=$((port + 1)); done
+    pass=$(random_string 32)
+  fi
+  env_set SQLALCHEMY_DATABASE_URL "$(database_url "$DB_KIND" "$port" "$pass")"
+  write_compose "$DB_KIND" "$port" "$pass"
+  if dc up -d && wait_panel && restore_into_panel "$backup" && apply; then
+    rm -f "$ENV_FILE.before" "$COMPOSE_FILE.before"
+    info "Now using $DB_KIND. The old data is still in $DATA_DIR, backup: $backup"
+  else
+    err "Could not move to $DB_KIND, going back to $old"
+    dc down
+    mv "$ENV_FILE.before" "$ENV_FILE"; mv "$COMPOSE_FILE.before" "$COMPOSE_FILE"
+    dc up -d && wait_panel
+    return 1
+  fi
+}
+
+# unpack a backup of the original PasarGuard: one zip, .z01 + .zip volumes or .partNN.zip pieces
+unpack_original() { # file dir
+  local file=$1 dir=$2 base
+  if [[ $file =~ \.part[0-9]+\.zip$ ]]; then
+    base=${file%.part*}
+    cat "$base".part*.zip >"$dir/whole.zip" && unzip -q "$dir/whole.zip" -d "$dir/files"
+  elif ls "${file%.zip}".z[0-9][0-9] >/dev/null 2>&1; then
+    command -v zip >/dev/null || apt-get install -y -q zip || return 1
+    zip -q -s 0 "$file" --out "$dir/whole.zip" && unzip -q "$dir/whole.zip" -d "$dir/files"
+  else
+    unzip -q "$file" -d "$dir/files"
+  fi
+}
+
+# a .env line may look like KEY = "value"
+original_env() { sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" 2>/dev/null | tail -1 | tr -d "\"'\r"; }
+
+original_kind() { # unpacked dir
+  local url; url=$(original_env "$1/.env" SQLALCHEMY_DATABASE_URL)
+  case $url in
+    sqlite*) echo sqlite ;;
+    postgres*) if grep -q 'timescale' "$1/docker-compose.yml" 2>/dev/null; then echo timescaledb; else echo postgresql; fi ;;
+    mysql* | mariadb*) if grep -Eq 'image:[[:space:]]*"?mysql' "$1/docker-compose.yml" 2>/dev/null; then echo mysql; else echo mariadb; fi ;;
+    *) return 1 ;;
+  esac
+}
+
+# load the dump into a throw-away database server and print its URL
+load_original() { # kind dir work
+  local kind=$1 dir=$2 pass name port client image db sql owner i
+  pass=$(random_string 24); name=$CONTAINER-import
+  if [ "$kind" = sqlite ]; then
+    db=$(find "$dir" -maxdepth 2 \( -name '*.sqlite3' -o -name '*.sqlite' -o -name '*.db' \) | head -1)
+    [ -n "$db" ] || { err "No SQLite database in the backup"; return 1; }
+    cp "$db" "$3/db.sqlite3" && echo "sqlite+aiosqlite:////work/db.sqlite3"
+    return
+  fi
+  docker rm -f "$name" >/dev/null 2>&1
+  case $kind in
+    mariadb | mysql)
+      port=3390; while port_busy "$port"; do port=$((port + 1)); done
+      image=mariadb:11.4 client=mariadb
+      [ "$kind" = mariadb ] || image=mysql:8.4 client=mysql
+      docker run -d --name "$name" -p "127.0.0.1:$port:3306" -e MYSQL_ROOT_PASSWORD="$pass" \
+        -e MYSQL_DATABASE=pasarguard "$image" >/dev/null || return 1
+      for i in $(seq 90); do
+        docker exec -e MYSQL_PWD="$pass" "$name" "$client" -h 127.0.0.1 -u root -e 'select 1' >/dev/null 2>&1 && break
+        sleep 2
+      done
+      docker exec -i -e MYSQL_PWD="$pass" "$name" "$client" -u root pasarguard <"$dir/db_backup.sql" || return 1
+      db=$(docker exec -e MYSQL_PWD="$pass" "$name" "$client" -u root -N -e \
+        "select table_schema from information_schema.tables where table_name='alembic_version' limit 1")
+      [ -n "$db" ] || { err "The dump holds no PasarGuard database"; return 1; }
+      echo "mysql+asyncmy://root:$pass@127.0.0.1:$port/$db?charset=utf8mb4" ;;
+    *)
+      port=5490; while port_busy "$port"; do port=$((port + 1)); done
+      image=postgres:17-alpine
+      [ "$kind" = postgresql ] || image=timescale/timescaledb:latest-pg17
+      docker run -d --name "$name" -p "127.0.0.1:$port:5432" -e POSTGRES_PASSWORD="$pass" "$image" >/dev/null || return 1
+      # the first start restarts the server once, so wait for TCP
+      for i in $(seq 90); do docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 2; done
+      sql=$dir/db_backup.sql
+      if [ ! -f "$sql" ]; then
+        db=$(original_env "$dir/.env" SQLALCHEMY_DATABASE_URL); db=${db##*/}; db=${db%%\?*}
+        sql=$(awk -F'\t' -v db="$db" '$1 == db {print $4}' "$dir/pg_dump/manifest.tsv" 2>/dev/null)
+        sql=$dir/pg_dump/${sql:-db-001.sql}
+      fi
+      [ -f "$sql" ] || { err "No PostgreSQL dump in the backup"; return 1; }
+      for owner in $(sed -n 's/.* OWNER TO "\{0,1\}\([A-Za-z0-9_]*\)"\{0,1\};$/\1/p' "$sql" | sort -u); do
+        docker exec "$name" psql -q -U postgres -c "CREATE ROLE \"$owner\"" >/dev/null 2>&1
+      done
+      docker exec "$name" createdb -U postgres pasarguard || return 1
+      if [ "$kind" = timescaledb ]; then
+        docker exec "$name" psql -q -U postgres -d pasarguard -c 'CREATE EXTENSION IF NOT EXISTS timescaledb' \
+          -c 'SELECT timescaledb_pre_restore()' >/dev/null || return 1
+      fi
+      sed -E '/^(DROP|CREATE) EXTENSION.*timescaledb/d; /^COMMENT ON EXTENSION timescaledb/d' "$sql" |
+        docker exec -i "$name" psql -q -v ON_ERROR_STOP=1 -U postgres -d pasarguard >/dev/null || return 1
+      if [ "$kind" = timescaledb ]; then
+        docker exec "$name" psql -q -U postgres -d pasarguard -c 'SELECT timescaledb_post_restore()' >/dev/null || return 1
+      fi
+      echo "postgresql+asyncpg://postgres:$pass@127.0.0.1:$port/pasarguard" ;;
+  esac
+}
+
+import_original() { # file work
+  local dir=$2/files kind url root
+  unpack_original "$1" "$2" || { err "Could not open the backup"; return 1; }
+  root=$(find "$dir" -maxdepth 2 -name .env | head -1)
+  [ -n "$root" ] || { err "This is not a PasarGuard backup (no .env inside)"; return 1; }
+  dir=${root%/.env}
+  kind=$(original_kind "$dir") || { err "Unknown database in the backup"; return 1; }
+  info "Reading the $kind backup"
+  url=$(load_original "$kind" "$dir" "$2") || return 1
+  docker run --rm --network host -v "$2:/work" -v "$dir/.env:/code/.env:ro" -e SQLALCHEMY_DATABASE_URL="$url" \
+    --entrypoint sh "$IMAGE" -c 'alembic upgrade head && python pasarguard-cli.py backup /work/import.pgbak' ||
+    { err "Could not convert the data. Is the original panel newer than this one?"; return 1; }
+  cmd_backup || { err "Could not back up the current data, nothing changed"; return 1; }
+  restore_into_panel "$2/import.pgbak" || return 1
+  # certificates and similar files, never replacing what is already here
+  [ ! -d "$dir/pasarguard_data/certs" ] || { mkdir -p "$DATA_DIR/certs" && cp -an "$dir/pasarguard_data/certs/." "$DATA_DIR/certs/"; }
+  apply && info "Imported. Sign in with the admins of the original panel."
+}
+
+cmd_import_original() {
+  need_root; need_install
+  local file=${1:-} work result=0
+  [ -n "$file" ] || ask file "Backup file of the original PasarGuard (.zip, full path)" ""
+  [ -f "$file" ] || { err "File not found"; return 1; }
+  confirm "Replace ALL current data with this backup?" || return 0
+  work=$(mktemp -d) || return 1
+  import_original "$(realpath "$file")" "$work" || result=1
+  docker rm -f "$CONTAINER-import" >/dev/null 2>&1
+  rm -rf "$work"
+  return "$result"
+}
+
+cmd_export_original() {
+  need_root; need_install
+  local name; name=original-$(date -u +%Y%m%d-%H%M%S).sqlite3
+  panel_cli export-original "/var/lib/pasarguard/backups/$name" || return 1
+  info "Saved $DATA_DIR/backups/$name"
+  echo "Install the original PasarGuard with SQLite, stop it, put this file in place of its db.sqlite3 and start it."
+}
+
 # ---------------------------------------------------------------- update from the panel
 # Always on. A timer on the host (cron without systemd) looks for a request every 20 seconds and
 # only ever installs the latest release: the request file carries nothing the host would run.
@@ -645,6 +824,9 @@ pasarguard start|stop|restart|status|logs|enable|disable
 pasarguard settings|port|path|edit|ssl
 pasarguard backup|restore [file]|autobackup
 pasarguard firewall|bbr
+pasarguard change-db       move all data to another database
+pasarguard import-original [backup.zip]   bring data from the original PasarGuard
+pasarguard export-original                 take data back to it (SQLite)
 <src> = folder, .zip, .tar.gz or git URL of the panel source
 TXT
 }
@@ -673,6 +855,9 @@ run() {
     autobackup) cmd_auto_backup ;;
     firewall) cmd_firewall ;;
     bbr) cmd_bbr ;;
+    change-db) cmd_change_db ;;
+    import-original) cmd_import_original "$@" ;;
+    export-original) cmd_export_original ;;
     apply-update) cmd_apply_update ;;
     refresh-watcher) need_root; need_install; enable_update_watcher ;;
     help | -h | --help) usage ;;
@@ -683,11 +868,13 @@ run() {
 menu() {
   local choice
   local actions=(install update uninstall token settings port path ssl edit start stop restart status logs
-    enable disable backup restore autobackup firewall bbr)
+    enable disable backup restore autobackup firewall bbr
+    change-db import-original export-original)
   local labels=("Install" "Update" "Uninstall" "Generate one-time owner token" "View settings" "Change port"
     "Change dashboard path" "SSL certificate" "Edit configuration" "Start" "Stop" "Restart" "Status" "Logs"
     "Enable autostart" "Disable autostart" "Backup now" "Restore backup" "Daily automatic backup"
-    "Firewall" "Network tuning (BBR)")
+    "Firewall" "Network tuning (BBR)"
+    "Change database" "Import from original PasarGuard" "Export for original PasarGuard")
   while true; do
     echo; echo "${B}──── PasarGuard ────${N}"
     local i
