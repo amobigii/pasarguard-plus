@@ -18,11 +18,58 @@ REPO_URL=${PG_REPO_URL:-https://github.com/amobigii/pasarguard-plus}
 REGISTRY_IMAGE=${PG_REGISTRY_IMAGE:-ghcr.io/amobigii/pasarguard-plus}
 VERSION=${PG_VERSION:-latest}
 
-if [ -t 1 ]; then R=$'\e[31m' G=$'\e[32m' Y=$'\e[33m' B=$'\e[36m' N=$'\e[0m'; else R='' G='' Y='' B='' N=''; fi
-info() { echo "${G}[*]${N} $*"; }
-warn() { echo "${Y}[!]${N} $*" >&2; }
-err() { echo "${R}[x]${N} $*" >&2; }
+if [ -t 1 ]; then
+  R=$'\e[31m' G=$'\e[32m' Y=$'\e[33m' B=$'\e[36m' M=$'\e[35m' D=$'\e[2m' W=$'\e[1m' N=$'\e[0m'
+else R='' G='' Y='' B='' M='' D='' W='' N=''; fi
+info() { echo " ${G}✔${N} $*"; }
+warn() { echo " ${Y}!${N} $*" >&2; }
+err() { echo " ${R}✘${N} $*" >&2; }
 die() { err "$*"; exit 1; }
+
+# ---------------------------------------------------------------- look
+LOG_FILE=${PG_LOG_FILE:-/var/log/pasarguard.log}
+STEP_NOW=0 STEP_ALL=0
+line() { echo "${D}────────────────────────────────────────────${N}"; }
+banner() {
+  echo
+  echo "${B}  ╔═╗╔═╗  ${N}${W}PasarGuard Plus${N}"
+  echo "${B}  ╠═╝║ ╦  ${N}${D}${1:-panel manager}${N}"
+  echo "${M}  ╩  ╚═╝${N}"
+  line
+}
+steps() { STEP_NOW=0 STEP_ALL=$1; }
+
+# step "label" command...  ->  spinner while it works, details go to the log
+step() {
+  local label=$1 pid i=0 start=$SECONDS frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) count='' out code=0
+  shift
+  STEP_NOW=$((STEP_NOW + 1))
+  [ "$STEP_ALL" -eq 0 ] || count="${D}[$STEP_NOW/$STEP_ALL]${N} "
+  out=$(mktemp)
+  ("$@") >"$out" 2>&1 </dev/null &
+  pid=$!
+  if [ -t 1 ]; then
+    trap 'kill "$pid" 2>/dev/null; printf "\e[?25h\n"; exit 130' INT TERM
+    printf '\e[?25l'
+    while kill -0 "$pid" 2>/dev/null; do
+      printf '\r\e[K %s%s%s %s%s %s%ss%s' "$B" "${frames[i++ % 10]}" "$N" "$count" "$label" "$D" $((SECONDS - start)) "$N"
+      sleep 0.1
+    done
+    printf '\r\e[K\e[?25h'
+    trap - INT TERM
+  fi
+  wait "$pid" || code=$?
+  { echo "=== $(date -u '+%F %T') $label (exit $code)"; cat "$out"; } 2>/dev/null >>"$LOG_FILE"
+  if [ "$code" = 0 ]; then
+    echo " ${G}✔${N} $count$label ${D}$((SECONDS - start))s${N}"
+  else
+    echo " ${R}✘${N} $count$label"
+    tail -n 15 "$out" | sed 's/^/     /' >&2
+    echo "     ${D}full log: $LOG_FILE${N}" >&2
+  fi
+  rm -f "$out"
+  return "$code"
+}
 
 # ask VAR "question" default
 ask() {
@@ -53,10 +100,10 @@ public_ip() { curl -4fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostn
 install_packages() {
   local missing=() c
   for c in curl ss openssl tar unzip git; do command -v "$c" >/dev/null || missing+=("$c"); done
-  [ ${#missing[@]} -eq 0 ] && return
+  [ ${#missing[@]} -eq 0 ] && return 0
   missing=("${missing[@]/#ss/iproute2}")
   info "Installing: ${missing[*]}"
-  if command -v apt-get >/dev/null; then apt-get update -q && apt-get install -y -q "${missing[@]}"
+  if command -v apt-get >/dev/null; then apt-get install -y -q "${missing[@]}"
   elif command -v dnf >/dev/null; then dnf install -y "${missing[@]/iproute2/iproute}"
   else die "Please install: ${missing[*]}"; fi
 }
@@ -68,6 +115,19 @@ install_docker() {
   fi
   systemctl enable --now docker >/dev/null 2>&1 || true
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required"
+}
+
+apt_update() { ! command -v apt-get >/dev/null || apt-get update -q; }
+
+pull_database() {
+  local image
+  case $1 in
+    timescaledb) image=timescale/timescaledb:latest-pg17 ;;
+    postgresql) image=postgres:17-alpine ;;
+    mariadb) image=mariadb:11.4 ;;
+    mysql) image=mysql:8.4 ;;
+  esac
+  docker pull -q "$image"
 }
 
 # fetch_source <directory | zip | tar.gz | git url>  ->  unpacked into $APP_DIR/src.new
@@ -357,11 +417,17 @@ cmd_install() {
   [ -f "$here/main.py" ] || here=''
   source=${1:-${PG_SOURCE:-${here:-$REPO_URL}}}
 
+  banner "installer"
   choose_database || die "Installation cancelled"
-  install_packages; install_docker
-  network_tuning
-  info "Downloading the panel"
-  fetch_source "$source" || die "Could not get the source"
+  echo
+  local total=7
+  [ "$DB_KIND" != sqlite ] || total=6
+  steps "$total"
+  step "Updating package lists" apt_update || die "apt update failed"
+  step "Installing tools" install_packages || die "Could not install the required tools"
+  step "Installing Docker" install_docker || die "Docker is not ready"
+  [ "$DB_KIND" = sqlite ] || step "Downloading the database" pull_database "$DB_KIND" || die "Could not download the database"
+  step "Downloading the panel source" fetch_source "$source" || die "Could not get the source"
 
   # port and dashboard path keep their defaults; change them later from the menu
   port=${PG_PORT:-8000}
@@ -382,23 +448,30 @@ cmd_install() {
     dbpass=$(random_string 32)
   fi
   env_set SQLALCHEMY_DATABASE_URL "$(database_url "$DB_KIND" "$dbport" "$dbpass")"
+  echo
   ssl_choose || { warn "Certificate failed, using a self-signed one. Change it later: pasarguard ssl"; self_signed; }
+  echo
 
-  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image"
+  step "Downloading the panel" get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image"
   rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"
   write_compose "$DB_KIND" "$dbport" "$dbpass"
   install_self
-  if ! dc up -d; then
-    [ "$DB_KIND" = sqlite ] || docker logs --tail 20 "$CONTAINER-db" >&2
+  if ! step "Setting up and starting" start_new; then
     # this database was created just now, so it holds nothing: clean up to allow a new try
-    dc down >/dev/null 2>&1
-    [ "$DB_KIND" = sqlite ] || rm -rf "${DATA_DIR:?}/$DB_KIND"
-    rm -f "$COMPOSE_FILE" "$ENV_FILE"
-    die "Could not start the containers. Fix the problem above and run the installer again."
+    if ! port_busy "$port"; then
+      dc down >/dev/null 2>&1
+      [ "$DB_KIND" = sqlite ] || rm -rf "${DATA_DIR:?}/$DB_KIND"
+      rm -f "$COMPOSE_FILE" "$ENV_FILE"
+    fi
+    die "Could not start PasarGuard. Fix the problem above and run the installer again."
   fi
-  wait_panel || die "Installation finished with errors"
-  info "PasarGuard is installed. Manage it with: ${B}pasarguard${N}"
-  enable_update_watcher || warn "Updates from the panel are not available (no systemd and no cron)"
+  enable_update_watcher >/dev/null || warn "Updates from the panel are not available (no systemd and no cron)"
+  echo
+  line
+  echo " ${G}${W}PasarGuard is ready${N}"
+  echo " Address  ${B}$(panel_url)${N}"
+  echo " Manage   ${W}pasarguard${N}"
+  line
   if [ -z "$(env_get UVICORN_SSL_CERTFILE)" ]; then
     echo "No SSL: first run on your computer:  ssh -L $port:127.0.0.1:$port root@$(public_ip)"
   fi
@@ -406,17 +479,21 @@ cmd_install() {
   warn "The token works once and expires in 5 minutes. A new one: pasarguard token"
 }
 
+start_new() { dc up -d && wait_panel; }
+
 cmd_update() {
   need_root; need_install
   local source=${1:-$REPO_URL}
   # an update by hand answers whatever the panel was still waiting for
   rm -f "$DATA_DIR/update/request" "$DATA_DIR/update/request-latest"
   [ "${PG_APPLYING:-0}" = 1 ] || rm -f "$DATA_DIR/update/status"
-  fetch_source "$source" || die "Could not get the source"
-  cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
+  banner "update"
+  steps 4
+  step "Downloading the panel source" fetch_source "$source" || die "Could not get the source"
+  step "Backing up the database" cmd_backup || confirm "Backup failed. Continue anyway?" || die "Update cancelled"
   docker tag "$IMAGE" "$IMAGE-previous" 2>/dev/null
-  get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
-  if apply; then
+  step "Downloading the panel" get_image "$SRC_DIR.new" "$source" || die "Could not get the panel image; the running panel was not touched"
+  if step "Restarting" apply; then
     rm -rf "$SRC_DIR"; mv "$SRC_DIR.new" "$SRC_DIR"; install_self; info "Updated"
     "$BIN" refresh-watcher || true # with the new script, so its changes take effect
   elif docker logs "$CONTAINER" 2>&1 | grep 'Running upgrade' >/dev/null; then
@@ -865,31 +942,54 @@ run() {
   esac
 }
 
+menu_header() {
+  local state="${D}not installed${N}"
+  if installed; then
+    if port_busy "$(env_get UVICORN_PORT)"; then state="${G}● running${N}  ${D}$(panel_url)${N}"; else state="${R}● stopped${N}"; fi
+  fi
+  [ -t 1 ] && printf '\e[H\e[2J'
+  banner
+  echo " $state"
+}
+
 menu() {
-  local choice
-  local actions=(install update uninstall token settings port path ssl edit start stop restart status logs
-    enable disable backup restore autobackup firewall bbr
-    change-db import-original export-original)
-  local labels=("Install" "Update" "Uninstall" "Generate one-time owner token" "View settings" "Change port"
-    "Change dashboard path" "SSL certificate" "Edit configuration" "Start" "Stop" "Restart" "Status" "Logs"
-    "Enable autostart" "Disable autostart" "Backup now" "Restore backup" "Daily automatic backup"
-    "Firewall" "Network tuning (BBR)"
-    "Change database" "Import from original PasarGuard" "Export for original PasarGuard")
+  local choice i n
+  # group title, then "action:label" pairs
+  local items=(
+    "#Panel" install:Install update:Update uninstall:Uninstall status:Status start:Start stop:Stop restart:Restart logs:Logs
+    "#Access" token:"Owner token" settings:Settings port:Port path:"Dashboard path" ssl:"SSL certificate" edit:"Edit config"
+    "#Data" backup:Backup restore:Restore autobackup:"Daily backup" change-db:"Change database"
+    import-original:"Import original" export-original:"Export original"
+    "#Server" firewall:Firewall bbr:BBR enable:"Autostart on" disable:"Autostart off"
+  )
   while true; do
-    echo; echo "${B}──── PasarGuard ────${N}"
-    local i
-    for i in "${!labels[@]}"; do
-      case $i in 3) echo "  --- access and settings" ;; 9) echo "  --- service" ;; 16) echo "  --- backup and server" ;; esac
-      printf '  %2d) %s\n' "$((i + 1))" "${labels[$i]}"
+    local actions=() column=0
+    menu_header
+    n=0
+    for i in "${items[@]}"; do
+      if [[ $i == \#* ]]; then
+        [ "$column" = 0 ] || echo
+        column=0
+        echo; echo " ${M}▍${N}${W}${i#\#}${N}"
+        continue
+      fi
+      actions+=("${i%%:*}")
+      n=$((n + 1))
+      printf '  %s%2d%s  %-18s' "$B" "$n" "$N" "${i#*:}"
+      column=$((1 - column))
+      [ "$column" = 1 ] || echo
     done
-    echo "   0) Exit"
-    read -r -p "Choose: " choice || break
+    [ "$column" = 0 ] || echo
+    echo; echo "  ${D} 0  Exit${N}"
+    line
+    read -r -p " ${B}❯${N} " choice || break
     [ "$choice" = 0 ] && break
     if [[ $choice =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le ${#actions[@]} ]; then
       (run "${actions[$((choice - 1))]}") # a failed action must not close the menu
     else
       err "Invalid choice"
     fi
+    read -r -p " ${D}Press Enter to continue${N}" _ || break
   done
 }
 
